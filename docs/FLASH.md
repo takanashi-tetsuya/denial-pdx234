@@ -1,3 +1,5 @@
+> **歷史文件**　舊版二進位附件已停用。請使用 [Local 1 安裝器](../local/README.md)。以下保留當時的封裝及測試紀錄。
+
 # Xperia 1 V 既有系統更新包 · 2026.12.19-rc1
 
 從 Sony Android 全新安裝請使用 [RC2](../full/INSTALL.md)。

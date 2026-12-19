@@ -128,7 +128,9 @@ class Installer:
         self.cmd('reboot')
 
     def install(self):
+        original = (self.serial, self.port) if hasattr(self, 'serial') else None
         self.android()
+        must(not original or original == (self.serial, self.port), 'Phone changed during preparation')
         print('WARNING: replaces boot_b and ERASES shared userdata for BOTH slots. No backup.')
         print('Type '+PHRASE+' to continue: ',end='',flush=True)
         must(sys.stdin.readline().rstrip('\r\n')==PHRASE,'Cancelled')

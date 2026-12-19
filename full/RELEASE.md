@@ -1,3 +1,5 @@
+> **歷史文件**　舊版二進位附件已停用。請使用 [Local 1 安裝器](../local/README.md)。以下保留當時的封裝及測試紀錄。
+
 ## Xperia 1 V XQ-DQ72 · RC2 clean install from Sony Android
 
 **[English installation guide](https://github.com/takanashi-tetsuya/denial-pdx234/blob/main/docs/Xperia-1-V-Denial-EN.md#installing-rc2-from-sony-android)** · [繁體中文安裝教學](https://github.com/takanashi-tetsuya/denial-pdx234/blob/main/full/INSTALL.md)

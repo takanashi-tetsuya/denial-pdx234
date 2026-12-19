@@ -1,12 +1,12 @@
 # [DEV][pdx234] Sony Xperia 1 V running native Linux | Denial 0.7.5 on Arch Linux ARM | RC2
 
-**19 December 2026** · [RC2 downloads](https://github.com/takanashi-tetsuya/denial-pdx234/releases/tag/v2026.12.19-rc2) · [Installation](#installing-rc2-from-sony-android) · [Known issues](#known-issues) · [Source and builds](Build-and-test.md)
+**19 December 2026** · [Local 1 installer](../local/README.md) · [Installation](#installing-rc2-from-sony-android) · [Known issues](#known-issues) · [Source and builds](Build-and-test.md)
 
 > **Experimental. Installing wipes both slots’ shared user data.** Calls, SMS, mobile data, VoLTE and GNSS are unavailable. Keep another phone for emergency calls and navigation. Leave system auto-rotation off because it can freeze the phone.
 
 I started this port as a computer science student to learn how phone drivers work. One of my first tests got as far as the SONY logo. Now I can press the shutter button on an unlocked Xperia, open Denial’s Camera and move the telephoto lens through its **3.54× to 5.21× optical zoom range**. I can also connect my α6700 and use the phone as a field monitor.
 
-This unofficial port boots Linux directly. [Denial](https://github.com/denialwm/denial) provides the Wayland desktop on Arch Linux ARM. Some hardware depends on Sony firmware that remains on the phone. The downloads also include individual Sony and Dolby runtime components. Their redistribution permissions have not been verified.
+This unofficial port boots Linux directly. [Denial](https://github.com/denialwm/denial) provides the Wayland desktop on Arch Linux ARM. Some hardware depends on Sony firmware that remains on the phone. Local 1 assembles the same RC2 images on your PC using files from your phone or its matching Sony firmware. The old full downloads have been retired.
 
 **What changed in RC2?** I tested a clean install from a running Sony Android system all the way to Denial’s language screen. It took about 8½ minutes from confirmation to the final reboot. I verified touch navigation and B-slot success. This was one previously modified handset. The camera, audio and fingerprint results come from earlier tests.
 
@@ -29,58 +29,29 @@ I tested one **unlocked XQ-DQ72, 512 GB, Customized TW, Android 15 build `67.2.A
 
 - Start with Android fully booted on A and no pending OTA update or snapshot merge. If you are on B, stop. The installer cannot verify the region, OTA state or contents of the other boot partitions.
 - The bootloader must already be unlocked. Read [Sony’s unlocking guide](https://opendevices.sony.net/aosp-on-xperia-open-devices/get-started/unlock-bootloader) first. Unlocking has its own data loss and device risks. Keep the bootloader unlocked while custom images are installed.
-- Use a Linux PC with Python 3.10+, GNU `sha256sum`, ZIP64-capable `unzip` and [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools). I used version 37.0.1. Put `adb` and `fastboot` on your PATH. Allow normal-user USB access to Android, Sony Fastboot and Phonewave rescue Fastboot.
-- Keep at least 14 GiB free on a filesystem that supports files larger than 4 GiB. Charge to at least 60% for headroom. Keep the computer awake and on power.
+- Use Linux with Python 3.10+, curl, e2fsprogs (debugfs), mkfs.erofs and liblz4. Tested with erofs-utils 1.9.4 and liblz4 1.10.0. A different compression result stops the installer. Install [Android Platform-Tools](https://developer.android.com/tools/releases/platform-tools) and check USB access for ADB and both Fastboot modes. Have 10 GiB free in your cache directory in addition to any Sony files. Charge to at least 60%, connect only this phone, and keep the PC awake.
 
-### 2. Download the two parts and verify the installer
+### 2. Get the script
 
-Open **[RC2 full installer](https://github.com/takanashi-tetsuya/denial-pdx234/releases/tag/v2026.12.19-rc2)**. Under **Assets**, download these seven files into one new directory. Start a Bash shell there.
+Download and extract [Local 1 source](https://github.com/takanashi-tetsuya/denial-pdx234/archive/refs/tags/v2026.12.19-local1.zip). Enable USB debugging on Android and authorize this PC. Open a terminal in the directory containing install.sh. The script downloads the 453 MB component bundle and the 2.38 GB official Denial image. Never flash either ZIP.
 
-| What to download | Purpose |
-| --- | --- |
-| `pdx234-20261219-rc2-full.zip.part00` and `pdx234-20261219-rc2-full.zip.part01` | The two halves of one ZIP, in that order |
-| `PARTS.sha256` and `SHA256SUMS` | Checksums for the parts and the joined ZIP |
-| `INSTALL.md`, `PAYLOAD.sha256` and `versions.tsv` | The three companion files checked by `PARTS.sha256` |
+### 3. Run the local installer
 
-Skip the auto-generated **Source code** downloads. RC1 is for an existing Denial installation. The `rc2-build-inputs` TAR is for building the installer. Never flash a ZIP, a split part or a TAR directly.
-
-```bash
-(
-  set -eu
-  name=pdx234-20261219-rc2-full.zip
-  sha256sum -c PARTS.sha256
-  cat "$name.part00" "$name.part01" > "$name"
-  sha256sum -c SHA256SUMS
-  echo "92f9d961b1660ae928a34afa96bba59d16aa0dca23965c9d7a0d992f25fa0c7d  $name" | sha256sum -c -
-  unzip -q "$name" -d pdx234-rc2
-  cd pdx234-rc2
-  python3 install.py
-)
+```sh
+./install.sh
 ```
 
-The joined file is **3,046,170,166 bytes**. The final command runs offline and checks three boot images, the sparse root image, the version list and 43 packages. Stop on any error. The original ZIP and its enclosed notes retain the wording from the private test. The published files match the ones I tested.
+Use `sh install.sh` if your archive tool dropped the executable bit. The script reads 45 specific system files over ADB without requesting root. If files are inaccessible, enter the directory containing your own matching Sony firmware when prompted. You can also put these files in a folder named `stock` next to the script beforehand.
 
-### 3. Check the phone without writing anything
-
-Enable **Developer options → USB debugging** in Android. Connect only this phone directly to the PC and accept the authorization prompt for your computer. Leave it on the same cable and port throughout. Run these commands in the same shell after step 2.
-
-```bash
-cd pdx234-rc2
-adb -d shell getprop ro.product.model
-adb -d shell getprop ro.build.display.id
-adb -d shell getprop ro.boot.slot_suffix
-python3 install.py --check
+```text
+super_X-FLASH-ALL-25B1.sin
+modem_X-FLASH-ALL-25B1.sin
+bluetooth_X-FLASH-ALL-25B1.sin
 ```
 
-Expect `XQ-DQ72`, `67.2.A.3.178 release-keys` and `_a`. The check also verifies the USB connection, Android version, boot state, battery and unlock flags. The installer checks partition sizes and A’s successful-boot flag **later in hardware Fastboot, before the first write**. A successful `--check` alone cannot establish full compatibility.
+For a rehearsal, use `./install.sh --check` instead. To test with no phone, use `./install.sh --verify-only --stock /path/to/firmware`. I reproduced all 48 RC2 payload hashes using the three Sony files. I have not repeated the physical wipe with this wrapper. The hardware times below exclude downloading and assembly.
 
-### 4. Install only when ready to erase both systems’ shared data
-
-From inside `pdx234-rc2`, run the next command once.
-
-```bash
-python3 install.py --install
-```
+### 4. Confirm the wipe
 
 Read the warning. To proceed, type `ERASE XQ-DQ72 USERDATA` at the prompt. Pressing Enter without that phrase cancels before reboot. Do not pre-wipe, change slots, hold a volume key or manually enter Fastboot during installation. If Sony explicitly asks you to press Power to continue, press it briefly once. Otherwise let the installer handle the reboots.
 

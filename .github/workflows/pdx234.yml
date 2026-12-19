@@ -1,66 +1,26 @@
-name: Xperia 1 V full installer
+name: Xperia 1 V local installer checks
 on:
   workflow_dispatch:
-    inputs:
-      kernel_check:
-        description: Also compile ARM64 Image and modules as a source check (does not replace tested binaries)
-        type: boolean
-        default: false
-      publish:
-        description: Publish the RC2 prerelease after verification (otherwise build only)
-        type: boolean
-        default: false
+  pull_request:
+  push:
+    branches: [main]
 
 permissions:
-  contents: write
-concurrency:
-  group: pdx234-rc2-release
-  cancel-in-progress: false
+  contents: read
 
 jobs:
-  full:
-    if: github.repository == 'takanashi-tetsuya/denial-pdx234' && !github.event.repository.private && github.ref == 'refs/heads/main'
+  host:
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    env:
-      GH_REPO: takanashi-tetsuya/denial-pdx234
-      TAG: v2026.12.19-rc2
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Prepare cross toolchain
+      - name: Test without USB, vendor files or release credentials
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu flex bison libelf-dev libssl-dev dwarves cpio erofs-utils zstd
-          mkdir "$RUNNER_TEMP/rc2"
-      - name: Fetch pinned release inputs
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          test "$(gh api "repos/$GH_REPO" --jq .private)" = false
-          cd "$RUNNER_TEMP/rc2"
-          gh release download v2026.12.19-rc1 -p '*.zip' -p '*.tar'
-          gh release download rc2-build-inputs -p pdx234-rc2-inputs.tar
-      - name: Compile device tree and build both installer images
-        env:
-          KERNEL_CHECK: ${{ inputs.kernel_check }}
-        run: bash full/ci.sh "$RUNNER_TEMP/rc2" compile "$KERNEL_CHECK"
-      - name: Assemble offline ZIP and verify split files
-        run: bash full/ci.sh "$RUNNER_TEMP/rc2" package
-      - name: Publish verified RC2 assets
-        if: inputs.publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          test "$(gh api "repos/$GH_REPO" --jq .private)" = false
-          gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" \
-            --title 'Xperia 1 V • Denial 0.7.5 • RC2 clean install' \
-            --notes-file full/RELEASE.md
-          cd "$RUNNER_TEMP/rc2/out"
-          gh release upload "$TAG" ./*
-          gh api "repos/$GH_REPO/releases" --jq '.[] | select(.tag_name=="v2026.12.19-rc2" and .draft) | .assets[] | [.name,.digest] | @tsv' > ../remote.tsv
-          python3 "$GITHUB_WORKSPACE/full/check_assets.py" ../remote.tsv
-          test "$(gh api "repos/$GH_REPO" --jq .private)" = false
-          gh release edit "$TAG" --draft=false --prerelease --latest=false
+          sh -n install.sh
+          ./install.sh --help
+          python3 -IB local/test_local.py
+          python3 -B full/test_install.py
+          python3 -B tools/test_flash.py
+          test -z "$(git ls-files '*.sin' '*.img' '*.erofs' '*.mbn' '*.so' '*.zip')"

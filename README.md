@@ -2,15 +2,15 @@
 
 [English overview and tested installation guide](docs/Xperia-1-V-Denial-EN.md) · [Developer guide](docs/Build-and-test.md)
 
-**實驗版 RC2 · 從 Android 全新安裝** ｜ [完整包與分卷](https://github.com/takanashi-tetsuya/denial-pdx234/releases/tag/v2026.12.19-rc2) ｜ [合併與校驗](full/RELEASE.md) ｜ [從 Sony Android 安裝](full/INSTALL.md) ｜ [實機紀錄](full/TEST.md) ｜ [GitHub Actions 建置](full/README.md)
+**Local 1 · 在本機提取原廠韌體並安裝** ｜ [安裝教學](local/README.md) ｜ [下載含 install.sh 的原始碼](https://github.com/takanashi-tetsuya/denial-pdx234/archive/refs/tags/v2026.12.19-local1.zip) ｜ [RC2 實機紀錄](full/TEST.md)
 
 > **RC2 會覆寫兩槽共用的 userdata 和 boot_b。** 已從測試機的 Sony Android 15 A 槽完成安裝，通過首次設定觸控和 B 槽成功標記檢查。測試機曾取得 root，B 槽沿用既有啟動鏈。未在兩槽皆為原廠的裝置上驗證。**電話、簡訊、行動數據、VoLTE 和 GNSS 不可用。請保持自動旋轉關閉。**
 
-**既有系統更新與原始碼封存版 v2026.12.19-rc1** ｜ [刷機包及離線原始碼](https://github.com/takanashi-tetsuya/denial-pdx234/releases/tag/v2026.12.19-rc1) ｜ [更新與回退教學](docs/FLASH.md) ｜ [原始碼還原及編譯](docs/BUILD.md) ｜ [校驗碼](release/SHA256SUMS)
+僅限已解鎖的 XQ-DQ72 512 GB、Customized TW 67.2.A.3.178。請先備份。依照[教學](local/README.md)準備 Linux 和 USB 偵錯後，在原始碼目錄執行 `./install.sh`。若 Android 限制讀取，腳本會請你提供同版 Sony SIN 所在目錄。可用 `./install.sh --check` 只檢查不刷寫。
 
 這是 Sony Xperia 1 V 上原生啟動 Arch Linux ARM 與 Denial Wayland 桌面的非官方移植。以 2026 年 12 月 19 日在一台 **XQ-DQ72、Customized TW 67.2.A.3.178** 的整合測試為基準，保存三個 PR 的實際原始碼、提交紀錄、裝置樹、設定與本機整合成果。即使上游不合併，仍可在離線環境還原。
 
-> **RC1 附件僅供既有 Denial 0.7.5 測試環境更新 boot_b。** 沒有 userdata、完整 Sony 系統、個人帳號、指紋範本或測試用 USB 診斷服務。RC1、RC2 與[建置材料](https://github.com/takanashi-tetsuya/denial-pdx234/releases/tag/rc2-build-inputs)含 Sony 韌體及 Dolby 等專有元件，尚未核實再散布授權。建置材料僅供維護者使用，不可直接刷寫。
+Local 1 在本機提取 45 個原廠輸入，重建結果須符合 RC2 的 [48 個固定雜湊](full/PAYLOAD.sha256)。已實測從 Sony SIN 離線重建，未用新腳本再次刷機。舊 RC1、RC2 含原廠檔案的附件已停用。[歷史原始碼封存](https://github.com/takanashi-tetsuya/denial-pdx234/releases/tag/v2026.12.19-rc1)和三組修補檔保留。
 
 ## 版本與驗證範圍
 

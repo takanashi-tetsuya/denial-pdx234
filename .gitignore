@@ -6,3 +6,6 @@
 *.erofs
 __pycache__/
 inputs/
+/stock/
+/XQ-DQ72_Customized_TW_67.2.A.3.178/
+*.sin
