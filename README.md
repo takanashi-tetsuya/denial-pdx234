@@ -1,10 +1,14 @@
 # Sony Xperia 1 V · Denial for pdx234
 
-**私人封存版 v2026.12.19-rc1** ｜ [刷機包及離線原始碼](https://github.com/takanashi-tetsuya/denial-pdx234/releases/tag/v2026.12.19-rc1) ｜ [更新與回退教學](docs/FLASH.md) ｜ [原始碼還原及編譯](docs/BUILD.md) ｜ [校驗碼](release/SHA256SUMS)
+**私人全新安裝版 RC2** ｜ [完整包與分卷](https://github.com/takanashi-tetsuya/denial-pdx234/releases/tag/v2026.12.19-rc2) ｜ [合併與校驗](full/RELEASE.md) ｜ [從 Sony Android 安裝](full/INSTALL.md) ｜ [實機紀錄](full/TEST.md) ｜ [GitHub Actions 建置](full/README.md)
+
+> **RC2 會覆寫兩槽共用的 userdata 和 boot_b。** 已從測試機的 Sony Android 15 A 槽完成安裝，通過首次設定觸控和 B 槽成功標記檢查。測試機曾取得 root，B 槽沿用既有啟動鏈。未在兩槽皆為原廠的裝置上驗證。包含 Sony 及 Dolby 元件，請勿公開轉發。
+
+**既有系統更新與原始碼封存版 v2026.12.19-rc1** ｜ [刷機包及離線原始碼](https://github.com/takanashi-tetsuya/denial-pdx234/releases/tag/v2026.12.19-rc1) ｜ [更新與回退教學](docs/FLASH.md) ｜ [原始碼還原及編譯](docs/BUILD.md) ｜ [校驗碼](release/SHA256SUMS)
 
 這是 Sony Xperia 1 V 上原生啟動 Arch Linux ARM 與 Denial Wayland 桌面的非官方移植。以 2026 年 12 月 19 日在一台 **XQ-DQ72、Customized TW 67.2.A.3.178** 的整合測試為基準，保存三個 PR 的實際原始碼、提交紀錄、裝置樹、設定與本機整合成果。即使上游不合併，仍可在離線環境還原。
 
-> **僅供既有 Denial 0.7.5 測試環境更新 boot_b。** 不是 Android 全新安裝包。沒有 userdata、完整 Sony 系統、個人帳號、指紋範本或測試用 USB 診斷服務。內含運行所需的 Sony 韌體和 Dolby 等專有元件，請維持私人存取，勿公開轉發。
+> **RC1 附件僅供既有 Denial 0.7.5 測試環境更新 boot_b。** 沒有 userdata、完整 Sony 系統、個人帳號、指紋範本或測試用 USB 診斷服務。內含運行所需的 Sony 韌體和 Dolby 等專有元件，請維持私人存取，勿公開轉發。
 
 ## 版本與驗證範圍
 
@@ -12,7 +16,7 @@
 | --- | --- |
 | 原整合版 | 實機可開機，B 槽成功。原始映像 SHA-256 為 `391422d7529475b42290da04eed412e7ce88a97bd6b8e7a7785b42bc196d7129`，含實驗服務，未上傳 |
 | 私人 RC1 | 移除測試用 USB 服務、配對公鑰、診斷程式和測試媒體。內嵌救援 init 不再啟動 Dropbear 或互動串口 shell。保留正常啟動、USB 網路與救援 Fastboot。既有根檔案系統自行設定的服務不受影響 |
-| RC1 離線檢查 | boot v4、96 MiB、原 B 槽標頭及回滾索引、未簽章 AVB 雜湊、核心內建 DTB、EROFS、960 個核心模組與額外 NFC 模組、應用、指紋、Sony 韌體、Dolby 及服務啟用清單。**移除診斷後的 RC1 尚未刷機實測** |
+| RC1 離線檢查 | boot v4、96 MiB、原 B 槽標頭及回滾索引、未簽章 AVB 雜湊、核心內建 DTB、EROFS、960 個核心模組與額外 NFC 模組、應用、指紋、Sony 韌體、Dolby 及服務啟用清單。RC2 已使用相同的 RC1 boot.img 在測試機開機 |
 | RC1 boot.img | `543d078a7019bf691164026b2c8f6bf5e04fd56192dc19cc0e1638b3553e40ab` |
 
 ### 實機功能紀錄

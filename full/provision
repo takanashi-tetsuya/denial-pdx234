@@ -1,0 +1,23 @@
+#!/bin/bash
+# Only present in the temporary boot tail. No network commands or login services.
+set -euo pipefail
+export LC_ALL=C
+here=/usr/lib/modules/$(uname -r)/libexec
+cd /var/lib/phonewave-system/flashed
+files=( *.pkg.tar.zst )
+[[ $(uname -r) == 7.3.7-pdx234-p0 && $(find . -mindepth 1 -maxdepth 1 | wc -l) == 43 ]]
+[[ $(stat -c %F -- *.pkg.tar.zst | grep -cx "regular file") == 43 ]]
+sha256sum --check --strict "$here/packages.sha256"
+pacman -U --noconfirm --needed ./*.pkg.tar.zst
+while IFS=$'\t' read -r pkg ver rest; do
+    [[ $(pacman -Q "$pkg") == "$pkg $ver" ]]
+done < "$here/versions.tsv"
+install -d /usr/lib/denial-apps
+"$here/install-ucm"
+# Private build for the owner's 80% preference.
+mkdir -p /var/lib/upower
+printf 1 >/var/lib/upower/charging-threshold-status
+install -D -m644 "$here/versions.tsv" /var/lib/phonewave-system/pdx234-rc2.tsv
+rm -- ./*.pkg.tar.zst
+sync
+systemctl --no-block reboot --reboot-argument=bootloader

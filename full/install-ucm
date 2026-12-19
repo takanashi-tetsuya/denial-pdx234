@@ -1,0 +1,28 @@
+#!/bin/bash
+# Relink only our own machine profile when LOCALVERSION changes.
+set -eu
+src=/usr/lib/modules/$(uname -r)/pdx234-ucm
+root=/usr/share/alsa/ucm2
+for file in "$root"/codecs/{wcd938x,qcom-lpass/rx-macro}/Headphone{Enable,Disable}Seq.conf "$src"/{HiFi,Xperia-PDX234}.conf; do
+    test -r "$file" || { echo "UCM missing $(basename "$file")";exit 1; }
+done
+targets=("$root/Qualcomm/sm8550/Xperia-PDX234" "$root/conf.d/sm8550/Xperia-PDX234.conf")
+suffixes=("" /Xperia-PDX234.conf)
+mkdir -p "$root/Qualcomm/sm8550" "$root/conf.d/sm8550"
+for i in 0 1; do
+    target=${targets[i]}
+    if [[ -L $target ]];then
+        old=$(readlink "$target")
+        case "$old" in
+            "$src${suffixes[i]}") ;;
+            /usr/lib/modules/7.3.7-pdx234-panel3/pdx234-ucm"${suffixes[i]}"|/usr/lib/modules/7.3.7-pdx234-mobile2/pdx234-ucm"${suffixes[i]}"|/usr/lib/modules/7.3.7-pdx234-dev1/pdx234-ucm"${suffixes[i]}") echo "UCM migrating previous port link $i";;
+            *) echo "UCM foreign link $i";exit 1;;
+        esac
+    elif [[ -e $target ]];then
+        echo "UCM local profile $i preserved";exit 1
+    fi
+done
+for i in 0 1;do
+    ln -sfnT "$src${suffixes[i]}" "${targets[i]}"
+done
+echo "UCM installed"
