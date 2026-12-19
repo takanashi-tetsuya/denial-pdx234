@@ -1,0 +1,2613 @@
+diff --git a/README.md b/README.md
+index ad0ad5be4c0921c56f3583253acf1742625509dd..9ed1bb41ecae48d2ac3c0254025671e52f649d88 100644
+--- a/README.md
++++ b/README.md
+@@ -1,7 +1,7 @@
+ # denial-apps
+ 
+ Native apps for Denial devices, and the libraries they share. Written in Rust
+-with GPUI.
++with GPUI, with experimental standalone video tools in C and Python.
+ 
+ Device services and per-device configuration are in
+ [Phonewave](https://github.com/denialwm/phonewave).
+@@ -13,7 +13,7 @@ Device services and per-device configuration are in
+ | `apps/<name>/` | One app per directory, with its own README and device build scripts. |
+ | `libraries/<name>/` | Our crates shared by the apps. |
+ 
+-Everything but Settings and the Polkit agent is one Cargo workspace. The root `Cargo.toml` carries
++The Rust apps except Settings and the Polkit agent share a Cargo workspace. The two experimental video tools build separately with Make. The root `Cargo.toml` carries
+ the release profile. Settings is a workspace of its own, with its own `Cargo.lock` and
+ the same profile in `apps/settings/Cargo.toml`, and the Polkit
+ agent is its second member: Denial builds both for every distribution from
+@@ -27,6 +27,8 @@ profile changes.
+ | [`messages`](apps/messages) | SMS app, on Phonewave's dmail, and its notifier |
+ | [`calls`](apps/calls) | Phone and contacts app, on Phonewave's dmail |
+ | [`camera`](apps/camera) | Camera app: our own raw pipeline, burst photos, front and back cameras |
++| [`sony-usb`](apps/sony-usb) | External Sony camera viewfinder over USB Streaming (UVC) |
++| [`xperia-video`](apps/xperia-video) | Record MP4 video with the Xperia internal cameras and microphone |
+ | [`settings`](apps/settings) | Denial's Settings and Welcome, on the desktop and the phones; Denial builds and packages it |
+ | [`polkit`](apps/polkit) | Denial's Polkit agent, its password and PIN dialog, and denial-portal's Access dialog; Denial builds and packages it |
+ | [`packages`](apps/packages) | Denial's package manager: search, install, update and remove the repositories' packages, apps named and drawn from AppStream |
+diff --git a/apps/sony-usb/.gitignore b/apps/sony-usb/.gitignore
+new file mode 100644
+index 0000000000000000000000000000000000000000..84c048a73cc2e5dd24f807669eb99b0ce3123195
+--- /dev/null
++++ b/apps/sony-usb/.gitignore
+@@ -0,0 +1 @@
++/build/
+diff --git a/apps/sony-usb/LICENSE b/apps/sony-usb/LICENSE
+new file mode 100644
+index 0000000000000000000000000000000000000000..9efa6fbc962836e243e20f7f23db062e2c077d28
+--- /dev/null
++++ b/apps/sony-usb/LICENSE
+@@ -0,0 +1,338 @@
++                    GNU GENERAL PUBLIC LICENSE
++                       Version 2, June 1991
++
++ Copyright (C) 1989, 1991 Free Software Foundation, Inc.,
++ <https://fsf.org/>
++ Everyone is permitted to copy and distribute verbatim copies
++ of this license document, but changing it is not allowed.
++
++                            Preamble
++
++  The licenses for most software are designed to take away your
++freedom to share and change it.  By contrast, the GNU General Public
++License is intended to guarantee your freedom to share and change free
++software--to make sure the software is free for all its users.  This
++General Public License applies to most of the Free Software
++Foundation's software and to any other program whose authors commit to
++using it.  (Some other Free Software Foundation software is covered by
++the GNU Lesser General Public License instead.)  You can apply it to
++your programs, too.
++
++  When we speak of free software, we are referring to freedom, not
++price.  Our General Public Licenses are designed to make sure that you
++have the freedom to distribute copies of free software (and charge for
++this service if you wish), that you receive source code or can get it
++if you want it, that you can change the software or use pieces of it
++in new free programs; and that you know you can do these things.
++
++  To protect your rights, we need to make restrictions that forbid
++anyone to deny you these rights or to ask you to surrender the rights.
++These restrictions translate to certain responsibilities for you if you
++distribute copies of the software, or if you modify it.
++
++  For example, if you distribute copies of such a program, whether
++gratis or for a fee, you must give the recipients all the rights that
++you have.  You must make sure that they, too, receive or can get the
++source code.  And you must show them these terms so they know their
++rights.
++
++  We protect your rights with two steps: (1) copyright the software, and
++(2) offer you this license which gives you legal permission to copy,
++distribute and/or modify the software.
++
++  Also, for each author's protection and ours, we want to make certain
++that everyone understands that there is no warranty for this free
++software.  If the software is modified by someone else and passed on, we
++want its recipients to know that what they have is not the original, so
++that any problems introduced by others will not reflect on the original
++authors' reputations.
++
++  Finally, any free program is threatened constantly by software
++patents.  We wish to avoid the danger that redistributors of a free
++program will individually obtain patent licenses, in effect making the
++program proprietary.  To prevent this, we have made it clear that any
++patent must be licensed for everyone's free use or not licensed at all.
++
++  The precise terms and conditions for copying, distribution and
++modification follow.
++
++                    GNU GENERAL PUBLIC LICENSE
++   TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
++
++  0. This License applies to any program or other work which contains
++a notice placed by the copyright holder saying it may be distributed
++under the terms of this General Public License.  The "Program", below,
++refers to any such program or work, and a "work based on the Program"
++means either the Program or any derivative work under copyright law:
++that is to say, a work containing the Program or a portion of it,
++either verbatim or with modifications and/or translated into another
++language.  (Hereinafter, translation is included without limitation in
++the term "modification".)  Each licensee is addressed as "you".
++
++Activities other than copying, distribution and modification are not
++covered by this License; they are outside its scope.  The act of
++running the Program is not restricted, and the output from the Program
++is covered only if its contents constitute a work based on the
++Program (independent of having been made by running the Program).
++Whether that is true depends on what the Program does.
++
++  1. You may copy and distribute verbatim copies of the Program's
++source code as you receive it, in any medium, provided that you
++conspicuously and appropriately publish on each copy an appropriate
++copyright notice and disclaimer of warranty; keep intact all the
++notices that refer to this License and to the absence of any warranty;
++and give any other recipients of the Program a copy of this License
++along with the Program.
++
++You may charge a fee for the physical act of transferring a copy, and
++you may at your option offer warranty protection in exchange for a fee.
++
++  2. You may modify your copy or copies of the Program or any portion
++of it, thus forming a work based on the Program, and copy and
++distribute such modifications or work under the terms of Section 1
++above, provided that you also meet all of these conditions:
++
++    a) You must cause the modified files to carry prominent notices
++    stating that you changed the files and the date of any change.
++
++    b) You must cause any work that you distribute or publish, that in
++    whole or in part contains or is derived from the Program or any
++    part thereof, to be licensed as a whole at no charge to all third
++    parties under the terms of this License.
++
++    c) If the modified program normally reads commands interactively
++    when run, you must cause it, when started running for such
++    interactive use in the most ordinary way, to print or display an
++    announcement including an appropriate copyright notice and a
++    notice that there is no warranty (or else, saying that you provide
++    a warranty) and that users may redistribute the program under
++    these conditions, and telling the user how to view a copy of this
++    License.  (Exception: if the Program itself is interactive but
++    does not normally print such an announcement, your work based on
++    the Program is not required to print an announcement.)
++
++These requirements apply to the modified work as a whole.  If
++identifiable sections of that work are not derived from the Program,
++and can be reasonably considered independent and separate works in
++themselves, then this License, and its terms, do not apply to those
++sections when you distribute them as separate works.  But when you
++distribute the same sections as part of a whole which is a work based
++on the Program, the distribution of the whole must be on the terms of
++this License, whose permissions for other licensees extend to the
++entire whole, and thus to each and every part regardless of who wrote it.
++
++Thus, it is not the intent of this section to claim rights or contest
++your rights to work written entirely by you; rather, the intent is to
++exercise the right to control the distribution of derivative or
++collective works based on the Program.
++
++In addition, mere aggregation of another work not based on the Program
++with the Program (or with a work based on the Program) on a volume of
++a storage or distribution medium does not bring the other work under
++the scope of this License.
++
++  3. You may copy and distribute the Program (or a work based on it,
++under Section 2) in object code or executable form under the terms of
++Sections 1 and 2 above provided that you also do one of the following:
++
++    a) Accompany it with the complete corresponding machine-readable
++    source code, which must be distributed under the terms of Sections
++    1 and 2 above on a medium customarily used for software interchange; or,
++
++    b) Accompany it with a written offer, valid for at least three
++    years, to give any third party, for a charge no more than your
++    cost of physically performing source distribution, a complete
++    machine-readable copy of the corresponding source code, to be
++    distributed under the terms of Sections 1 and 2 above on a medium
++    customarily used for software interchange; or,
++
++    c) Accompany it with the information you received as to the offer
++    to distribute corresponding source code.  (This alternative is
++    allowed only for noncommercial distribution and only if you
++    received the program in object code or executable form with such
++    an offer, in accord with Subsection b above.)
++
++The source code for a work means the preferred form of the work for
++making modifications to it.  For an executable work, complete source
++code means all the source code for all modules it contains, plus any
++associated interface definition files, plus the scripts used to
++control compilation and installation of the executable.  However, as a
++special exception, the source code distributed need not include
++anything that is normally distributed (in either source or binary
++form) with the major components (compiler, kernel, and so on) of the
++operating system on which the executable runs, unless that component
++itself accompanies the executable.
++
++If distribution of executable or object code is made by offering
++access to copy from a designated place, then offering equivalent
++access to copy the source code from the same place counts as
++distribution of the source code, even though third parties are not
++compelled to copy the source along with the object code.
++
++  4. You may not copy, modify, sublicense, or distribute the Program
++except as expressly provided under this License.  Any attempt
++otherwise to copy, modify, sublicense or distribute the Program is
++void, and will automatically terminate your rights under this License.
++However, parties who have received copies, or rights, from you under
++this License will not have their licenses terminated so long as such
++parties remain in full compliance.
++
++  5. You are not required to accept this License, since you have not
++signed it.  However, nothing else grants you permission to modify or
++distribute the Program or its derivative works.  These actions are
++prohibited by law if you do not accept this License.  Therefore, by
++modifying or distributing the Program (or any work based on the
++Program), you indicate your acceptance of this License to do so, and
++all its terms and conditions for copying, distributing or modifying
++the Program or works based on it.
++
++  6. Each time you redistribute the Program (or any work based on the
++Program), the recipient automatically receives a license from the
++original licensor to copy, distribute or modify the Program subject to
++these terms and conditions.  You may not impose any further
++restrictions on the recipients' exercise of the rights granted herein.
++You are not responsible for enforcing compliance by third parties to
++this License.
++
++  7. If, as a consequence of a court judgment or allegation of patent
++infringement or for any other reason (not limited to patent issues),
++conditions are imposed on you (whether by court order, agreement or
++otherwise) that contradict the conditions of this License, they do not
++excuse you from the conditions of this License.  If you cannot
++distribute so as to satisfy simultaneously your obligations under this
++License and any other pertinent obligations, then as a consequence you
++may not distribute the Program at all.  For example, if a patent
++license would not permit royalty-free redistribution of the Program by
++all those who receive copies directly or indirectly through you, then
++the only way you could satisfy both it and this License would be to
++refrain entirely from distribution of the Program.
++
++If any portion of this section is held invalid or unenforceable under
++any particular circumstance, the balance of the section is intended to
++apply and the section as a whole is intended to apply in other
++circumstances.
++
++It is not the purpose of this section to induce you to infringe any
++patents or other property right claims or to contest validity of any
++such claims; this section has the sole purpose of protecting the
++integrity of the free software distribution system, which is
++implemented by public license practices.  Many people have made
++generous contributions to the wide range of software distributed
++through that system in reliance on consistent application of that
++system; it is up to the author/donor to decide if he or she is willing
++to distribute software through any other system and a licensee cannot
++impose that choice.
++
++This section is intended to make thoroughly clear what is believed to
++be a consequence of the rest of this License.
++
++  8. If the distribution and/or use of the Program is restricted in
++certain countries either by patents or by copyrighted interfaces, the
++original copyright holder who places the Program under this License
++may add an explicit geographical distribution limitation excluding
++those countries, so that distribution is permitted only in or among
++countries not thus excluded.  In such case, this License incorporates
++the limitation as if written in the body of this License.
++
++  9. The Free Software Foundation may publish revised and/or new versions
++of the General Public License from time to time.  Such new versions will
++be similar in spirit to the present version, but may differ in detail to
++address new problems or concerns.
++
++Each version is given a distinguishing version number.  If the Program
++specifies a version number of this License which applies to it and "any
++later version", you have the option of following the terms and conditions
++either of that version or of any later version published by the Free
++Software Foundation.  If the Program does not specify a version number of
++this License, you may choose any version ever published by the Free Software
++Foundation.
++
++  10. If you wish to incorporate parts of the Program into other free
++programs whose distribution conditions are different, write to the author
++to ask for permission.  For software which is copyrighted by the Free
++Software Foundation, write to the Free Software Foundation; we sometimes
++make exceptions for this.  Our decision will be guided by the two goals
++of preserving the free status of all derivatives of our free software and
++of promoting the sharing and reuse of software generally.
++
++                            NO WARRANTY
++
++  11. BECAUSE THE PROGRAM IS LICENSED FREE OF CHARGE, THERE IS NO WARRANTY
++FOR THE PROGRAM, TO THE EXTENT PERMITTED BY APPLICABLE LAW.  EXCEPT WHEN
++OTHERWISE STATED IN WRITING THE COPYRIGHT HOLDERS AND/OR OTHER PARTIES
++PROVIDE THE PROGRAM "AS IS" WITHOUT WARRANTY OF ANY KIND, EITHER EXPRESSED
++OR IMPLIED, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
++MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.  THE ENTIRE RISK AS
++TO THE QUALITY AND PERFORMANCE OF THE PROGRAM IS WITH YOU.  SHOULD THE
++PROGRAM PROVE DEFECTIVE, YOU ASSUME THE COST OF ALL NECESSARY SERVICING,
++REPAIR OR CORRECTION.
++
++  12. IN NO EVENT UNLESS REQUIRED BY APPLICABLE LAW OR AGREED TO IN WRITING
++WILL ANY COPYRIGHT HOLDER, OR ANY OTHER PARTY WHO MAY MODIFY AND/OR
++REDISTRIBUTE THE PROGRAM AS PERMITTED ABOVE, BE LIABLE TO YOU FOR DAMAGES,
++INCLUDING ANY GENERAL, SPECIAL, INCIDENTAL OR CONSEQUENTIAL DAMAGES ARISING
++OUT OF THE USE OR INABILITY TO USE THE PROGRAM (INCLUDING BUT NOT LIMITED
++TO LOSS OF DATA OR DATA BEING RENDERED INACCURATE OR LOSSES SUSTAINED BY
++YOU OR THIRD PARTIES OR A FAILURE OF THE PROGRAM TO OPERATE WITH ANY OTHER
++PROGRAMS), EVEN IF SUCH HOLDER OR OTHER PARTY HAS BEEN ADVISED OF THE
++POSSIBILITY OF SUCH DAMAGES.
++
++                     END OF TERMS AND CONDITIONS
++
++            How to Apply These Terms to Your New Programs
++
++  If you develop a new program, and you want it to be of the greatest
++possible use to the public, the best way to achieve this is to make it
++free software which everyone can redistribute and change under these terms.
++
++  To do so, attach the following notices to the program.  It is safest
++to attach them to the start of each source file to most effectively
++convey the exclusion of warranty; and each file should have at least
++the "copyright" line and a pointer to where the full notice is found.
++
++    <one line to give the program's name and a brief idea of what it does.>
++    Copyright (C) <year>  <name of author>
++
++    This program is free software; you can redistribute it and/or modify
++    it under the terms of the GNU General Public License as published by
++    the Free Software Foundation; either version 2 of the License, or
++    (at your option) any later version.
++
++    This program is distributed in the hope that it will be useful,
++    but WITHOUT ANY WARRANTY; without even the implied warranty of
++    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++    GNU General Public License for more details.
++
++    You should have received a copy of the GNU General Public License along
++    with this program; if not, see <https://www.gnu.org/licenses/>.
++
++Also add information on how to contact you by electronic and paper mail.
++
++If the program is interactive, make it output a short notice like this
++when it starts in an interactive mode:
++
++    Gnomovision version 69, Copyright (C) year name of author
++    Gnomovision comes with ABSOLUTELY NO WARRANTY; for details type `show w'.
++    This is free software, and you are welcome to redistribute it
++    under certain conditions; type `show c' for details.
++
++The hypothetical commands `show w' and `show c' should show the appropriate
++parts of the General Public License.  Of course, the commands you use may
++be called something other than `show w' and `show c'; they could even be
++mouse-clicks or menu items--whatever suits your program.
++
++You should also get your employer (if you work as a programmer) or your
++school, if any, to sign a "copyright disclaimer" for the program, if
++necessary.  Here is a sample; alter the names:
++
++  Yoyodyne, Inc., hereby disclaims all copyright interest in the program
++  `Gnomovision' (which makes passes at compilers) written by James Hacker.
++
++  <signature of Moe Ghoul>, 1 April 1989
++  Moe Ghoul, President of Vice
++
++This General Public License does not permit incorporating your program into
++proprietary programs.  If your program is a subroutine library, you may
++consider it more useful to permit linking proprietary applications with the
++library.  If this is what you want to do, use the GNU Lesser General
++Public License instead of this License.
+diff --git a/apps/sony-usb/Makefile b/apps/sony-usb/Makefile
+new file mode 100644
+index 0000000000000000000000000000000000000000..b1bacca43e5a7c053b9195b6e028a9123949c9b2
+--- /dev/null
++++ b/apps/sony-usb/Makefile
+@@ -0,0 +1,34 @@
++PREFIX ?= /usr
++APP = $(DESTDIR)$(PREFIX)/lib/denial-apps/sony-usb
++BUILD ?= build
++PROTOCOLS ?= /usr/share/wayland-protocols/stable
++LIBS ?= -lwayland-client -lturbojpeg
++SOURCES = view.c $(BUILD)/xdg.c $(BUILD)/viewporter.c
++HEADERS = present.h workers.h $(BUILD)/xdg-shell.h $(BUILD)/viewporter.h
++FLAGS = -O2 -Wall -Wextra -Wno-unused-parameter -pthread -I$(BUILD)
++
++.PHONY: all check install
++all: $(BUILD)/uvc-view
++
++$(BUILD):
++	mkdir -p $@
++$(BUILD)/xdg.c $(BUILD)/xdg-shell.h &: $(PROTOCOLS)/xdg-shell/xdg-shell.xml | $(BUILD)
++	wayland-scanner client-header $< $(BUILD)/xdg-shell.h
++	wayland-scanner private-code $< $(BUILD)/xdg.c
++$(BUILD)/viewporter.c $(BUILD)/viewporter.h &: $(PROTOCOLS)/viewporter/viewporter.xml | $(BUILD)
++	wayland-scanner client-header $< $(BUILD)/viewporter.h
++	wayland-scanner private-code $< $(BUILD)/viewporter.c
++$(BUILD)/uvc-view: $(SOURCES) $(HEADERS)
++	$(CC) $(CPPFLAGS) $(FLAGS) $(CFLAGS) $(SOURCES) $(LDFLAGS) $(LIBS) -o $@
++$(BUILD)/test: $(SOURCES) $(HEADERS)
++	$(CC) $(CPPFLAGS) $(FLAGS) $(CFLAGS) -DSELF_TEST $(SOURCES) $(LDFLAGS) $(LIBS) -o $@
++check: $(BUILD)/test
++	python3 -B test_viewfinder.py
++	set -e; for size in "1280 720" "1920 1080" "3840 2160"; do \
++	  for fmt in MJPG NV12 YU12 NV21 YV12; do $(BUILD)/test -1 $$size 30 1 $$fmt; done; done
++install: all
++	install -Dm755 $(BUILD)/uvc-view $(APP)/uvc-view
++	install -m644 viewfinder.py uvc_monitor.py $(APP)/
++	install -Dm644 LICENSE $(DESTDIR)$(PREFIX)/share/licenses/sony-usb/LICENSE
++	install -Dm644 org.denialwm.SonyUSB.desktop $(DESTDIR)$(PREFIX)/share/applications/org.denialwm.SonyUSB.desktop
++	sed -i 's|/usr/lib/denial-apps|$(PREFIX)/lib/denial-apps|' $(DESTDIR)$(PREFIX)/share/applications/org.denialwm.SonyUSB.desktop
+diff --git a/apps/sony-usb/README.md b/apps/sony-usb/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..2afecb7112546512fc52de6a5d36e58055260b6d
+--- /dev/null
++++ b/apps/sony-usb/README.md
+@@ -0,0 +1,49 @@
++# Sony USB Viewfinder
++
++Use a Denial device as a local monitor for a Sony camera in USB Streaming
++mode. This standalone Wayland prototype uses V4L2. It does not record audio
++or video. [Xperia Video](../xperia-video/) records from internal cameras.
++
++Connect one camera directly or through a USB 3 hub, select USB Streaming
++on the camera and launch the viewer from an unlocked local session. Tap
++the centre to turn the preview by 90° or tap the top to exit. Closing the
++window, disconnecting the camera or locking the session stops playback.
++On the Xperia 1 V keep system auto-rotation off due to a separate freeze.
++
++| α6700 output | Preview | Earlier Xperia 1 V test |
++| --- | --- | --- |
++| 720p30 | 1280×720 | Moving preview and frame counters |
++| 1080p30 | 1920×1080 | User confirmed preview |
++| 1080p60 | 1920×1080 | User confirmed preview |
++| 4K15 | 1920×1080 | User confirmed preview |
++| 4K30 | 1920×1080 | Moving preview and frame counters through a USB 3 hub |
++
++These are input modes. Panel frame rate was not measured for every mode.
++The viewer accepts fractional equivalents, prefers the driver's current
++mode and checks the negotiated format and interval. It does not query
++Sony's private menu. Reopen after changing modes. The player receives
++the already-checked capture descriptor and uses up to three decoder
++workers. No hotplug launcher or permission changes are installed.
++
++## Build
++
++Install Python 3, Wayland client headers, wayland-scanner, wayland-protocols,
++libjpeg-turbo (TurboJPEG), a C compiler and GNU Make 4.3+. The launcher
++uses systemd-logind and Zenity for errors. From this directory run
++
++```sh
++make check
++make
++make install DESTDIR="$PWD/stage"
++```
++
++For a phone build use a separate build folder and an AArch64 toolchain
++with the target Wayland and TurboJPEG libraries. The scanner runs on the host.
++
++```sh
++make BUILD=build/arm64 CC=aarch64-linux-gnu-gcc CPPFLAGS="--sysroot=$SYSROOT" install DESTDIR="$PWD/stage"
++```
++
++Copy the staged tree into the target root. The C player and its headers
++are GPL-2.0-only (see LICENSE). The Python launcher and tests use the
++repository license. The programs communicate over an inherited descriptor.
+diff --git a/apps/sony-usb/org.denialwm.SonyUSB.desktop b/apps/sony-usb/org.denialwm.SonyUSB.desktop
+new file mode 100644
+index 0000000000000000000000000000000000000000..9df0d9c5a097492d98677ae0a1a9e83b4d6a3f0e
+--- /dev/null
++++ b/apps/sony-usb/org.denialwm.SonyUSB.desktop
+@@ -0,0 +1,8 @@
++[Desktop Entry]
++Type=Application
++Name=Sony USB Viewfinder
++Name[zh_TW]=Sony USB 相機取景器
++Exec=/usr/bin/python3 -I -B /usr/lib/denial-apps/sony-usb/viewfinder.py
++Icon=camera-video
++Terminal=false
++Categories=AudioVideo;Video;
+diff --git a/apps/sony-usb/present.h b/apps/sony-usb/present.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..dd7dda0c9d227766fb7eaa8cef73df4c951805ae
+--- /dev/null
++++ b/apps/sony-usb/present.h
+@@ -0,0 +1,244 @@
++// SPDX-License-Identifier: GPL-2.0-only
++// xdg-shell toplevel. Buffer ownership and presentation are tracked separately.
++#include "viewporter.h"
++#include "xdg-shell.h"
++#include <signal.h>
++#include <stdbool.h>
++#include <stdint.h>
++#include <string.h>
++#include <time.h>
++static struct wl_display *display;
++static struct wl_compositor *comp;
++static struct wl_shm *shm;
++static struct xdg_wm_base *shell;
++static struct wl_surface *surface;
++static struct wp_viewporter *viewporter;
++static struct wp_viewport *viewport;
++static int SIDE = 1280;
++static uint64_t resume_at, submitted_at;
++static int nextw = 411, nexth = 880;
++static struct wl_touch *touch;
++static bool closed, configured, rotate, pending;
++static int winw = 411, winh = 880;
++static uint32_t *rgb;
++static unsigned int callbacks;
++
++static uint64_t now_ms(void) {
++    struct timespec t;
++    clock_gettime(CLOCK_MONOTONIC, &t);
++    return (uint64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
++}
++
++static void touch_down(void *p, struct wl_touch *t, uint32_t s, uint32_t tm, struct wl_surface *sf,
++                       int32_t id, wl_fixed_t x, wl_fixed_t y) {
++    if (sf != surface)
++        return;
++    if (wl_fixed_to_int(y) < winh / 6)
++        closed = true;
++    else
++        rotate = !rotate;
++}
++static void touch_up(void *p, struct wl_touch *t, uint32_t s, uint32_t tm, int32_t id) {}
++static void motion(void *p, struct wl_touch *t, uint32_t tm, int32_t id, wl_fixed_t x,
++                   wl_fixed_t y) {}
++static void ignore_touch(void *p, struct wl_touch *t) {}
++static const struct wl_touch_listener touch_events = {.down = touch_down,
++                                                      .up = touch_up,
++                                                      .motion = motion,
++                                                      .frame = ignore_touch,
++                                                      .cancel = ignore_touch};
++static void capabilities(void *p, struct wl_seat *seat, uint32_t caps) {
++    if (!touch && (caps & WL_SEAT_CAPABILITY_TOUCH)) {
++        touch = wl_seat_get_touch(seat);
++        wl_touch_add_listener(touch, &touch_events, NULL);
++    }
++}
++static const struct wl_seat_listener seat_events = {.capabilities = capabilities};
++static void ping(void *p, struct xdg_wm_base *b, uint32_t serial) { xdg_wm_base_pong(b, serial); }
++static const struct xdg_wm_base_listener ping_events = {.ping = ping};
++static void bind(void *p, struct wl_registry *r, uint32_t n, const char *name, uint32_t v) {
++    if (!strcmp(name, "wl_compositor"))
++        comp = wl_registry_bind(r, n, &wl_compositor_interface, v >= 3 ? 3 : 1);
++    if (!strcmp(name, "wl_shm"))
++        shm = wl_registry_bind(r, n, &wl_shm_interface, 1);
++    if (!strcmp(name, "wp_viewporter"))
++        viewporter = wl_registry_bind(r, n, &wp_viewporter_interface, 1);
++    if (!strcmp(name, "xdg_wm_base")) {
++        shell = wl_registry_bind(r, n, &xdg_wm_base_interface, 1);
++        xdg_wm_base_add_listener(shell, &ping_events, NULL);
++    }
++    if (!strcmp(name, "wl_seat")) {
++        struct wl_seat *seat = wl_registry_bind(r, n, &wl_seat_interface, 1);
++        wl_seat_add_listener(seat, &seat_events, NULL);
++    }
++}
++static void gone(void *p, struct wl_registry *r, uint32_t n) {}
++static const struct wl_registry_listener globals = {bind, gone};
++static void resize(void *p, struct xdg_toplevel *top, int32_t w, int32_t h, struct wl_array *a) {
++    if (w >= 32 && h >= 32 && w <= 4096 && h <= 4096) {
++        nextw = w;
++        nexth = h;
++    }
++}
++static void finish(void *p, struct xdg_toplevel *top) { closed = true; }
++static const struct xdg_toplevel_listener top_events = {.configure = resize, .close = finish};
++static void configure(void *p, struct xdg_surface *x, uint32_t serial) {
++    xdg_surface_ack_configure(x, serial);
++    if (winw != nextw || winh != nexth) {
++        if (configured) {
++            resume_at = now_ms() + 240;
++            record("RESIZE_W", nextw);
++            record("RESIZE_H", nexth);
++        }
++        winw = nextw;
++        winh = nexth;
++    }
++    configured = true;
++}
++static const struct xdg_surface_listener config_events = {configure};
++static void done(void *p, struct wl_callback *cb, uint32_t time) {
++    wl_callback_destroy(cb);
++    pending = false;
++    callbacks++;
++}
++static const struct wl_callback_listener frame_events = {done};
++struct page {
++    uint32_t *pixels;
++    struct wl_buffer *buffer;
++    bool busy;
++};
++static struct page pages[3];
++static void release(void *p, struct wl_buffer *b) { ((struct page *)p)->busy = false; }
++static const struct wl_buffer_listener buffer_events = {release};
++static bool allocate(struct page *p) {
++    const int w = SIDE, h = SIDE;
++    int len = w * h * 4, fd = memfd_create("uvc-preview", MFD_CLOEXEC);
++    if (fd < 0)
++        return false;
++    if (ftruncate(fd, len) < 0) {
++        close(fd);
++        return false;
++    }
++    p->pixels = mmap(NULL, len, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++    if (p->pixels == MAP_FAILED) {
++        close(fd);
++        return false;
++    }
++    struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, len);
++    close(fd);
++    p->buffer = wl_shm_pool_create_buffer(pool, 0, w, h, 4 * w, WL_SHM_FORMAT_XRGB8888);
++    wl_shm_pool_destroy(pool);
++    wl_buffer_add_listener(p->buffer, &buffer_events, p);
++    return true;
++}
++
++static void compose(uint32_t *out, int w, int h, int pitch, bool waiting) {
++    for (int y = 0; y < h; y++)
++        memset(out + pitch * y, 0, (size_t)w * 4);
++    int sw = rotate ? height : width, sh = rotate ? width : height;
++    int dw = w, dh = h;
++    if (w * sh > h * sw)
++        dw = h * sw / sh;
++    else
++        dh = w * sh / sw;
++    int x0 = (w - dw) / 2, y0 = (h - dh) / 2;
++    int cols[1920];
++    for (int x = 0; x < dw; x++) {
++        int u = x * sw / dw;
++        cols[x] = rotate ? (height - 1 - u) * width : u;
++    }
++    if (!waiting) {
++        for (int y = 0; y < dh; y++) {
++            uint32_t *dst = out + (y0 + y) * pitch + x0;
++            int v = y * sh / dh;
++            const uint32_t *row = rgb + (rotate ? v : v * width);
++            for (int x = 0; x < dw; x++)
++                dst[x] = row[cols[x]];
++        }
++    }
++    // Live indicator distinguishes a running stream from a black preview.
++    int r = (w < h ? w : h) / 85;
++    if (!r)
++        return;
++    for (int y = -r; y <= r; y++)
++        for (int x = -r; x <= r; x++)
++            if (x * x + y * y <= r * r)
++                out[(y + 4 * r) * pitch + 4 * r + x] = waiting ? 0xffefac58
++                                                       : uhd30 ? 0xff29c9ff
++                                                               : 0xff33ddaa;
++}
++
++static bool events(void) {
++    if (wl_display_dispatch_pending(display) < 0)
++        return false;
++    if (wl_display_flush(display) < 0 && errno != EAGAIN)
++        return false;
++    struct pollfd p = {.fd = wl_display_get_fd(display), .events = POLLIN};
++    if (poll(&p, 1, 0) > 0 && wl_display_dispatch(display) < 0)
++        return false;
++    return !closed;
++}
++static void canvas(int *w, int *h) {
++    *w = winw >= winh ? SIDE : SIDE * winw / winh;
++    *h = winh >= winw ? SIDE : SIDE * winh / winw;
++}
++
++static int draw(bool waiting) {
++    // Keep buffer layout constant through orientation changes. The
++    // compositor only sees a new source rectangle and destination.
++    if (!configured || closed || now_ms() < resume_at)
++        return 0;
++    if (pending)
++        return now_ms() - submitted_at > 4500 ? -1 : 0;
++    int i = 0, w, h;
++    while (i < 3 && pages[i].busy)
++        i++;
++    if (i == 3)
++        return now_ms() - submitted_at > 4500 ? -1 : 0;
++    struct page *p = &pages[i];
++    canvas(&w, &h);
++    compose(p->pixels, w, h, SIDE, waiting);
++    wp_viewport_set_source(viewport, 0, 0, wl_fixed_from_int(w), wl_fixed_from_int(h));
++    wp_viewport_set_destination(viewport, winw, winh);
++    wl_surface_attach(surface, p->buffer, 0, 0);
++    wl_surface_damage(surface, 0, 0, winw, winh);
++    if (!pending) {
++        wl_callback_add_listener(wl_surface_frame(surface), &frame_events, NULL);
++        pending = true;
++        submitted_at = now_ms();
++    }
++    p->busy = true;
++    wl_surface_commit(surface);
++    if (wl_display_flush(display) < 0 && errno != EAGAIN)
++        return -1;
++    return 1;
++}
++static bool start_window(void) {
++    display = wl_display_connect(NULL);
++    if (!display)
++        return false;
++    struct wl_registry *r = wl_display_get_registry(display);
++    wl_registry_add_listener(r, &globals, NULL);
++    if (wl_display_roundtrip(display) < 0 || !comp || !shell || !shm || !viewporter)
++        return false;
++    surface = wl_compositor_create_surface(comp);
++    viewport = wp_viewporter_get_viewport(viewporter, surface);
++    for (int i = 0; i < 3; i++)
++        if (!allocate(&pages[i]))
++            return false;
++    struct xdg_surface *xdg = xdg_wm_base_get_xdg_surface(shell, surface);
++    xdg_surface_add_listener(xdg, &config_events, NULL);
++    struct xdg_toplevel *top = xdg_surface_get_toplevel(xdg);
++    xdg_toplevel_add_listener(top, &top_events, NULL);
++    xdg_toplevel_set_app_id(top, "org.denialwm.SonyUSB");
++    xdg_toplevel_set_title(top, "USB camera monitor");
++    wl_surface_commit(surface);
++    uint64_t end = now_ms() + 3000;
++    while (!configured && events() && now_ms() < end)
++        usleep(5000);
++    if (!configured)
++        return false;
++    record("WIDTH", winw);
++    record("HEIGHT", winh);
++    return draw(true) == 1;
++}
+diff --git a/apps/sony-usb/test_viewfinder.py b/apps/sony-usb/test_viewfinder.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..fab23aa0ac895fba0c617bce45a1282714c7faa6
+--- /dev/null
++++ b/apps/sony-usb/test_viewfinder.py
+@@ -0,0 +1,157 @@
++import errno
++import runpy
++import tempfile
++import unittest
++from fractions import Fraction
++from pathlib import Path
++from unittest.mock import patch
++
++here = Path(__file__).resolve().parent
++viewer = runpy.run_path(str(here / "viewfinder.py"))
++
++
++class Selection(unittest.TestCase):
++    def pick(self, supported):
++        def rates(fd, fmt, w, h):
++            return supported.get(
++                (fmt, w, h), supported.get((w, h), []) if fmt == b"MJPG" else []
++            )
++
++        with patch.dict(viewer["uvc"], rates=rates):
++            return next(iter(viewer["candidates"](19)), None)
++
++    def test_modes(self):
++        for w, h, r in [
++            (3840, 2160, 30),
++            (3840, 2160, 15),
++            (1920, 1080, 60),
++            (1920, 1080, 30),
++            (1280, 720, 30),
++        ]:
++            for fmt in viewer["FORMATS"]:
++                fps = Fraction(r * 1000, 1001)
++                self.assertEqual(
++                    self.pick({(fmt.encode(), w, h): [fps]}),
++                    (w, h, fps.numerator, fps.denominator, fmt),
++                )
++
++    def test_fallback(self):
++        self.assertEqual(
++            self.pick({(1920, 1080): [25, 60]}), (1920, 1080, 60, 1, "MJPG")
++        )
++        self.assertIsNone(self.pick({(1280, 720): [5], (3840, 2160): [60]}))
++
++    def test_priority(self):
++        modes = {
++            (1920, 1080): [60],
++            (1280, 720): [25, 30],
++            (3840, 2160): [15],
++            (b"NV12", 3840, 2160): [30],
++        }
++        self.assertEqual(self.pick(modes), (3840, 2160, 30, 1, "NV12"))
++        modes[(3840, 2160)] = [15, 30]
++        self.assertEqual(self.pick(modes), (3840, 2160, 30, 1, "MJPG"))
++
++    def test_usb(self):
++        with (
++            tempfile.TemporaryDirectory() as tmp,
++            patch.dict(viewer["uvc"], USB=Path(tmp)),
++        ):
++            node = Path(tmp) / "1-1"
++            node.mkdir()
++            self.assertFalse(viewer["connected"]())
++            (node / "idVendor").write_text("0bda")
++            self.assertFalse(viewer["connected"]())
++            (node / "idVendor").write_text("054c")
++            self.assertTrue(viewer["connected"]())
++
++
++class Negotiation(unittest.TestCase):
++    def setUp(self):
++        self.modes = {
++            (b"MJPG", 3840, 2160): [30, 15],
++            (b"MJPG", 1920, 1080): [60, 30],
++            (b"MJPG", 1280, 720): [30],
++        }
++        self.reject = set()
++        self.forced = None
++        self.fixed = False
++        self.writes = []
++        self.active = (1920, 1080, 30, b"MJPG")
++        self.pix = viewer["PIX"]
++        self.parm = viewer["PARM"]
++
++    def ioctl(self, fd, op, data):
++        self.assertEqual(fd, 19)
++        w, h, rate, fmt = self.active
++        if op == viewer["G_FMT"]:
++            return self.pix.pack(1, w, h, fmt)
++        if op == viewer["G_PARM"]:
++            return self.parm.pack(1, rate.denominator, rate.numerator)
++        if op == viewer["S_FMT"]:
++            _, w, h, fmt = self.pix.unpack(data)
++            self.writes.append((w, h, fmt))
++            if fmt in self.reject:
++                raise OSError(errno.EINVAL, "unsupported format")
++            # Model a driver resetting the interval on format change.
++            self.active = (w, h, self.modes[fmt, w, h][0], fmt)
++            return data
++        self.assertEqual(op, viewer["S_PARM"])
++        if self.fixed:
++            raise OSError(errno.EINVAL, "read only")
++        _, ticks, scale = self.parm.unpack(data)
++        self.active = (w, h, self.forced or Fraction(scale, ticks), fmt)
++        return data
++
++    def choose(self):
++        def rates(fd, fmt, w, h):
++            return self.modes.get((fmt, w, h), [])
++
++        with (
++            patch.dict(viewer["uvc"], rates=rates),
++            patch.object(viewer["fcntl"], "ioctl", side_effect=self.ioctl),
++            patch.object(viewer["syslog"], "syslog"),
++        ):
++            return viewer["select_mode"](19)
++
++    def test_all_five_modes_advertised(self):
++        for (code, w, h), rates in self.modes.items():
++            for r in rates:
++                with self.subTest(w=w, h=h, r=r):
++                    self.active = w, h, r, code
++                    self.assertEqual(self.choose(), (w, h, r, 1, "MJPG"))
++
++    def test_fractional_rate(self):
++        for w, h, r in [(3840, 2160, 15), (1920, 1080, 30), (1920, 1080, 60)]:
++            rate = Fraction(r * 1000, 1001)
++            self.modes[b"MJPG", w, h] = [rate]
++            self.active = w, h, r, b"MJPG"
++            self.assertEqual(
++                self.choose(), (w, h, rate.numerator, rate.denominator, "MJPG")
++            )
++
++    def test_current_not_advertised(self):
++        self.modes = {(b"MJPG", 1280, 720): [30]}
++        self.assertEqual(self.choose(), (1280, 720, 30, 1, "MJPG"))
++
++    def test_retry_same_rate(self):
++        self.reject = {b"MJPG"}
++        self.modes[b"NV12", 1920, 1080] = [30]
++        self.assertEqual(self.choose(), (1920, 1080, 30, 1, "NV12"))
++        self.assertEqual(self.writes, [(1920, 1080, b"MJPG"), (1920, 1080, b"NV12")])
++
++    def test_no_silent_rate_change(self):
++        self.forced = 60
++        self.modes[b"NV12", 1920, 1080] = [60]
++        self.assertIsNone(self.choose())
++        self.assertEqual(self.writes, [(1920, 1080, b"MJPG")])
++
++    def test_read_only_rate(self):
++        self.fixed = True
++        self.assertIsNone(self.choose())
++        self.modes[b"MJPG", 1920, 1080] = [30]
++        self.assertEqual(self.choose(), (1920, 1080, 30, 1, "MJPG"))
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/apps/sony-usb/uvc_monitor.py b/apps/sony-usb/uvc_monitor.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..41ed58642f69847d69b04a95e3a4ee885f0ec733
+--- /dev/null
++++ b/apps/sony-usb/uvc_monitor.py
+@@ -0,0 +1,136 @@
++import errno
++import fcntl
++import os
++import re
++import struct
++import subprocess
++from fractions import Fraction
++from pathlib import Path
++
++USB = Path("/sys/bus/usb/devices")
++DEV = Path("/dev")
++# Linux arm64 <linux/videodev2.h>. These two ioctls only query metadata.
++QUERYCAP = 0x80685600
++ENUM_FRAMEINTERVALS = 0xC034564B
++CAP_DEVICE = 0x80000000
++CAP_META = 0x00800000
++CAP_VIDEO = 0x00000001
++CAP_STREAMING = 0x04000000
++QUIET = dict(
++    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
++)
++
++
++class Message(Exception):
++    """Only fixed, non-identifying messages can reach the desktop."""
++
++
++def sony(interface):
++    driver = interface / "driver"
++    return (
++        (interface.parent / "idVendor").read_bytes().strip().lower() == b"054c"
++        and driver.is_symlink()
++        and driver.resolve().name == "uvcvideo"
++    )
++
++
++def node_list():
++    """Filter the USB parent first. Never probe internal or unrelated cameras."""
++    for device in USB.iterdir():
++        if not re.fullmatch(r"\d+-\d+(?:\.\d+)*", device.name):
++            continue
++        try:
++            if (device / "idVendor").read_bytes().strip().lower() != b"054c":
++                continue
++            for interface in device.glob(device.name + ":*"):
++                if not sony(interface):
++                    continue
++                for node in (interface / "video4linux").glob("video*"):
++                    # uvc_driver.c registers video before associated metadata.
++                    if (
++                        re.fullmatch(r"video\d+", node.name)
++                        and (node / "index").read_bytes().strip() == b"0"
++                    ):
++                        yield node
++        except FileNotFoundError:
++            continue  # hot unplug or probe in progress
++
++
++def capture(fd):
++    caps = fcntl.ioctl(fd, QUERYCAP, bytes(104))
++    combined, device = struct.unpack_from("<II", caps, 84)
++    # The combined caps may include both video and metadata. Require the
++    # per-node flags advertised by the installed Linux uvcvideo driver.
++    need = CAP_VIDEO | CAP_STREAMING
++    return (
++        caps[:16].split(b"\0", 1)[0] == b"uvcvideo"
++        and bool(combined & CAP_DEVICE)
++        and device & (need | CAP_META) == need
++    )
++
++
++def rates(fd, fourcc, width, height):
++    # The UVC driver accepts direct lookups by FourCC and size. Only try
++    # fixed monitor formats, without requesting samples or setting controls.
++    for index in range(32):
++        req = struct.pack("<I4sII36x", index, fourcc, width, height)
++        try:
++            reply = fcntl.ioctl(fd, ENUM_FRAMEINTERVALS, req)
++        except OSError as error:
++            if error.errno == errno.EINVAL:
++                return
++            raise
++        kind, num, den = struct.unpack_from("<III", reply, 16)
++        if kind != 1:  # Only explicitly reported discrete frame intervals.
++            return
++        if num and den:
++            yield Fraction(den, num)
++
++
++def unlocked():
++    # Require an active local session owned by this process's user.
++    def get(*args):
++        return subprocess.check_output(
++            ["/usr/bin/loginctl", *args, "--value"],
++            stderr=subprocess.DEVNULL,
++            timeout=1,
++            text=True,
++        ).strip()
++
++    sid = get("show-seat", "seat0", "-p", "ActiveSession")
++    if not re.fullmatch(r"[a-zA-Z0-9_-]+", sid):
++        return False
++    info = subprocess.check_output(
++        [
++            "/usr/bin/loginctl",
++            "show-session",
++            sid,
++            "-p",
++            "Active",
++            "-p",
++            "Remote",
++            "-p",
++            "LockedHint",
++            "-p",
++            "User",
++        ],
++        stderr=subprocess.DEVNULL,
++        timeout=1,
++        text=True,
++    )
++    return set(info.splitlines()) == {
++        "Active=yes",
++        "Remote=no",
++        "LockedHint=no",
++        f"User={os.getuid()}",
++    }
++
++
++def stop(proc):
++    if proc.poll() is None:
++        proc.terminate()
++        try:
++            proc.wait(timeout=1)
++        except subprocess.TimeoutExpired:
++            proc.kill()
++            proc.wait()
+diff --git a/apps/sony-usb/view.c b/apps/sony-usb/view.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..2097dd238b5672e9a573e625bb9627e09f61497d
+--- /dev/null
++++ b/apps/sony-usb/view.c
+@@ -0,0 +1,335 @@
++// SPDX-License-Identifier: GPL-2.0-only
++// A local UVC monitor. Only consume a descriptor selected by the desktop user.
++#define _GNU_SOURCE
++#include <errno.h>
++#include <linux/videodev2.h>
++#include <poll.h>
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <sys/ioctl.h>
++#include <sys/mman.h>
++#include <syslog.h>
++#include <turbojpeg.h>
++#include <unistd.h>
++
++// Keep the launcher ABI in sync with the target headers.
++_Static_assert(VIDIOC_G_FMT == 0xc0d05604 && VIDIOC_S_FMT == 0xc0d05605 &&
++                   offsetof(struct v4l2_format, fmt.pix) == 8,
++               "v4l2_format ABI");
++_Static_assert(VIDIOC_G_PARM == 0xc0cc5615 && VIDIOC_S_PARM == 0xc0cc5616 &&
++                   offsetof(struct v4l2_streamparm, parm.capture.timeperframe) == 12,
++               "streamparm ABI");
++
++struct frame {
++    void *data;
++    size_t len;
++};
++static struct frame buffer[6];
++static int width, height, srcw, srch, step;
++static unsigned format, stride;
++static bool uhd30;
++static unsigned int received, decoded, shown, bad;
++
++static int request(int fd, unsigned long op, void *arg) {
++    int r;
++    do
++        r = ioctl(fd, op, arg);
++    while (r < 0 && errno == EINTR);
++    return r;
++}
++
++static void record(const char *stage, int error) {
++    syslog(LOG_NOTICE, "event=%s err=%d rx=%u decoded=%u shown=%u bad=%u", stage, error, received,
++           decoded, shown, bad);
++}
++
++#include "present.h"
++
++static int fail(const char *reason, int error) {
++    record(reason, error);
++    record("CALLBACKS", callbacks);
++    return 1;
++}
++
++static unsigned clamp8(int n) { return n < 0 ? 0 : n > 255 ? 255 : (unsigned)n; }
++
++// For a 4K source, sample each chroma cell once and average its four luma values.
++static bool yuv(const unsigned char *buf, size_t len, uint32_t *rgb) {
++    if (stride < (unsigned)srcw || stride > 32768 || stride % 2)
++        return false;
++    size_t plane = (size_t)stride * srch;
++    if (len < plane + plane / 2)
++        return false;
++    bool planar = format == V4L2_PIX_FMT_YUV420 || format == V4L2_PIX_FMT_YVU420;
++    bool swap = format == V4L2_PIX_FMT_YVU420 || format == V4L2_PIX_FMT_NV21;
++    for (int y = 0; y < height; y++) {
++        const unsigned char *lum = buf + stride * (y * step);
++        const unsigned char *cb = buf + plane + (y * step / 2) * (planar ? stride / 2 : stride);
++        const unsigned char *cr = cb + (planar ? plane / 4 : 1);
++        if (swap) {
++            const unsigned char *tmp = cb;
++            cb = cr;
++            cr = tmp;
++        }
++        for (int x = 0; x < width; x++) {
++            int i = x * step, k = planar ? i / 2 : i & ~1;
++            int l = lum[i];
++            if (step == 2)
++                l = (l + lum[i + 1] + lum[stride + i] + lum[stride + i + 1] + 2) / 4;
++            int a = 298 * (l - 16) + 128, u = cb[k] - 128, v = cr[k] - 128;
++            rgb[y * width + x] = 0xff000000u | (clamp8((a + 459 * v) >> 8) << 16) |
++                                 (clamp8((a - 55 * u - 136 * v) >> 8) << 8) |
++                                 clamp8((a + 541 * u) >> 8);
++        }
++    }
++    return true;
++}
++
++static bool decode(tjhandle jpeg, const void *bytes, size_t size, uint32_t *rgb) {
++    if (format != V4L2_PIX_FMT_MJPEG)
++        return yuv(bytes, size, rgb);
++    int w, h, sub, space;
++    if (size < 4 || tjDecompressHeader3(jpeg, bytes, size, &w, &h, &sub, &space) < 0 || w != srcw ||
++        h != srch)
++        return false;
++    int r = tjDecompress2(jpeg, bytes, size, (unsigned char *)rgb, width, width * 4, height,
++                          TJPF_BGRA, TJFLAG_FASTDCT | TJFLAG_FASTUPSAMPLE);
++    return r == 0 || tjGetErrorCode(jpeg) == TJERR_WARNING;
++}
++
++#include "workers.h"
++
++static int run(int fd, unsigned num, unsigned den) {
++    // The launcher has negotiated on the inherited descriptor. A second
++    // S_FMT here could reset a 15p or 30p selection to the default.
++    struct v4l2_format fmt = {.type = V4L2_BUF_TYPE_VIDEO_CAPTURE};
++    if (request(fd, VIDIOC_G_FMT, &fmt) < 0)
++        return fail("FORMAT", errno);
++    if (fmt.fmt.pix.pixelformat != format || fmt.fmt.pix.width != (unsigned)srcw ||
++        fmt.fmt.pix.height != (unsigned)srch)
++        return fail("MODE", 0);
++    struct v4l2_streamparm param = {.type = fmt.type};
++    if (request(fd, VIDIOC_G_PARM, &param) < 0)
++        return fail("INTERVAL", errno);
++    struct v4l2_fract t = param.parm.capture.timeperframe;
++    if (!t.numerator || !t.denominator)
++        return fail("INTERVAL", 0);
++    uint64_t fps = (1000ULL * t.denominator + t.numerator / 2) / t.numerator;
++    if ((uint64_t)t.denominator * den != (uint64_t)t.numerator * num)
++        return fail("RATE_CHANGED", fps);
++    uhd30 = srch == 2160 && fps >= 29930 && fps <= 30070;
++    record("FPS", fps);
++    stride = fmt.fmt.pix.bytesperline;
++    bool parallel = srch == 2160 || (srch == 1080 && fps >= 49000);
++    struct v4l2_requestbuffers req = {
++        .count = parallel ? 6 : 4, .type = fmt.type, .memory = V4L2_MEMORY_MMAP};
++    if (request(fd, VIDIOC_REQBUFS, &req) < 0)
++        return fail("BUFFERS", errno);
++    if (!req.count || req.count > 6)
++        return fail("COUNT", 0);
++    for (unsigned i = 0; i < req.count; i++) {
++        struct v4l2_buffer b = {.type = fmt.type, .memory = req.memory, .index = i};
++        if (request(fd, VIDIOC_QUERYBUF, &b) < 0)
++            return fail("QUERY", errno);
++        buffer[i].data = mmap(NULL, b.length, PROT_READ | PROT_WRITE, MAP_SHARED, fd, b.m.offset);
++        if (buffer[i].data == MAP_FAILED)
++            return fail("MAP", errno);
++        buffer[i].len = b.length;
++        if (request(fd, VIDIOC_QBUF, &b) < 0)
++            return fail("QUEUE", errno);
++    }
++    unsigned count = parallel ? MAX_WORKERS : 1;
++    if (count >= req.count)
++        count = req.count > 1 ? req.count - 1 : 1;
++    if (!workers_start(count))
++        return fail("WORKERS", errno);
++    if (request(fd, VIDIOC_STREAMON, &fmt.type) < 0)
++        return fail("START", errno);
++    record("STARTED", count);
++    uint64_t last = now_ms(), stamp = 0, decode_ms = 0, draw_ms = 0;
++    unsigned rx0 = 0, out0 = 0, dec0 = 0, seq = 0, drops = 0, head = 0, active = 0;
++    int result = 0;
++    while (events()) {
++        struct job *j = &jobs[head];
++        bool ready = active && atomic_load(&j->done);
++        if (now_ms() - last > 5500) {
++            result = fail(received ? "DECODE" : "NO_FRAME", 0);
++            break;
++        }
++        if (ready && (!pending || now_ms() - submitted_at > 80 || !j->ok)) {
++            if (request(fd, VIDIOC_QBUF, &j->frame) < 0) {
++                result = fail("RETURN", errno);
++                break;
++            }
++            head = (head + 1) % count;
++            active--;
++            if (!j->ok) {
++                bad++;
++                continue;
++            }
++            decoded++;
++            decode_ms += j->ms;
++            uint64_t start = now_ms();
++            rgb = j->pixels;
++            int sent = draw(false);
++            rgb = NULL;
++            if (sent < 0) {
++                result = fail("DISPLAY", pending ? ETIMEDOUT : errno);
++                break;
++            }
++            shown += sent;
++            last = now_ms();
++            draw_ms += last - start;
++            if (!stamp || last - stamp >= 3000) {
++                if (stamp) {
++                    record("RX_FPS", (received - rx0) * 1000000ULL / (last - stamp));
++                    record("OUT_FPS", (shown - out0) * 1000000ULL / (last - stamp));
++                    record("DECODE_US", 1000 * decode_ms / (decoded - dec0));
++                    record("DRAW_US", 1000 * draw_ms / (decoded - dec0));
++                    record("DROPS", drops);
++                } else
++                    record("FRAME", 0);
++                record("CALLBACKS", callbacks);
++                rx0 = received;
++                out0 = shown;
++                dec0 = decoded;
++                stamp = last;
++                decode_ms = draw_ms = 0;
++            }
++            continue;
++        }
++        struct pollfd p[] = {{active < count ? fd : -1, POLLIN, 0},
++                             {wake, POLLIN, 0},
++                             {wl_display_get_fd(display), POLLIN, 0}};
++        int rc = poll(p, 3, 80);
++        if (rc < 0 && errno == EINTR)
++            continue;
++        if (rc < 0 || (p[0].revents & (POLLHUP | POLLNVAL | POLLERR))) {
++            result = fail("POLL", rc < 0 ? errno : p[0].revents);
++            break;
++        }
++        if (p[1].revents & POLLIN) {
++            eventfd_t value;
++            while (eventfd_read(wake, &value) < 0 && errno == EINTR) {
++            }
++        }
++        if (!(p[0].revents & POLLIN))
++            continue;
++        struct v4l2_buffer b = {.type = fmt.type, .memory = req.memory};
++        if (request(fd, VIDIOC_DQBUF, &b) < 0) {
++            if (errno == EAGAIN)
++                continue;
++            result = fail("RECEIVE", errno);
++            break;
++        }
++        if (received && b.sequence - seq > 1 && b.sequence - seq < 100000)
++            drops += b.sequence - seq - 1;
++        seq = b.sequence;
++        received++;
++        if (b.index >= req.count || b.bytesused > buffer[b.index].len) {
++            result = fail("SIZE", 0);
++            break;
++        }
++        submit(&jobs[(head + active) % count], b);
++        active++;
++    }
++    workers_stop(count);
++    request(fd, VIDIOC_STREAMOFF, &fmt.type);
++    record("EXIT", callbacks);
++    return result;
++}
++
++int main(int argc, char **argv) {
++    openlog("sony-usb", LOG_PID, LOG_USER);
++    if (argc != 7)
++        return 2;
++    int fd = atoi(argv[1]);
++    srcw = atoi(argv[2]);
++    srch = atoi(argv[3]);
++    if (strlen(argv[6]) != 4)
++        return 2;
++    memcpy(&format, argv[6], 4);
++    if (format != V4L2_PIX_FMT_MJPEG && format != V4L2_PIX_FMT_NV12 &&
++        format != V4L2_PIX_FMT_NV21 && format != V4L2_PIX_FMT_YUV420 &&
++        format != V4L2_PIX_FMT_YVU420)
++        return 2;
++    unsigned num = strtoul(argv[4], NULL, 10), den = strtoul(argv[5], NULL, 10);
++    if (!((srcw == 1280 && srch == 720) || (srcw == 1920 && srch == 1080) ||
++          (srcw == 3840 && srch == 2160)) ||
++        !num || !den)
++        return 2;
++    step = srcw == 3840 ? 2 : 1;
++    width = srcw / step;
++    height = srch / step;
++    SIDE = width;
++#ifdef SELF_TEST
++    rgb = calloc(width * height, 4);
++    if (!rgb)
++        return fail("MEMORY", errno);
++    if (format != V4L2_PIX_FMT_MJPEG) {
++        stride = srcw + 32;
++        size_t plane = stride * srch;
++        unsigned char *test = malloc(plane * 3 / 2);
++        if (!test)
++            return 3;
++        memset(test, 235, plane);
++        memset(test + plane, 128, plane / 2);
++        if (decode(NULL, test, plane * 3 / 2 - 1, rgb) || !decode(NULL, test, plane * 3 / 2, rgb) ||
++            rgb[width * height - 1] != 0xffffffffu)
++            return 8;
++        free(test);
++        free(rgb);
++        puts("PASS padded YUV and short buffer");
++        return 0;
++    }
++    unsigned char *source = calloc(srcw * srch, 4);
++    unsigned char *encoded = NULL;
++    unsigned long len = 0;
++    tjhandle compressor = tjInitCompress(), decoder = tjInitDecompress();
++    if (!compressor || !decoder ||
++        tjCompress2(compressor, source, srcw, 0, srch, TJPF_BGRA, &encoded, &len, TJSAMP_420, 85,
++                    0))
++        return 3;
++    if (!decode(decoder, encoded, len, rgb) || decode(decoder, encoded, 2, rgb))
++        return 4;
++    if (!test_workers(encoded, len))
++        return 9;
++    free(source);
++    tjFree(encoded);
++    tjDestroy(compressor);
++    tjDestroy(decoder);
++    rgb[0] = 0xffcc0055;
++    uint32_t *dest = calloc(width * height, 4);
++    compose(dest, width, height, width, false);
++    if (dest[0] != rgb[0])
++        return 5;
++    rotate = true;
++    compose(dest, height, width, height, false);
++    if (dest[height - 1] != rgb[0])
++        return 6;
++    free(dest);
++    dest = calloc(SIDE * SIDE, 4);
++    for (int i = 0; i < 64; i++) {
++        winw = (i & 1) ? 411 : 960;
++        winh = (i & 1) ? 960 : 411;
++        rotate = (i & 2) != 0;
++        int w, h;
++        canvas(&w, &h);
++        if (w > SIDE || h > SIDE || h < 1 || w < 1)
++            return 7;
++        compose(dest, w, h, SIDE, false);
++    }
++    free(dest);
++    puts("PASS JPEG decode, truncated input rejection and portrait rotation");
++    free(rgb);
++    return fd < 0 ? 0 : 2;
++#endif
++    if (!start_window())
++        return fail("WINDOW", errno);
++    int r = run(fd, num, den);
++    close(fd);
++    wl_display_disconnect(display);
++    return r;
++}
+diff --git a/apps/sony-usb/viewfinder.py b/apps/sony-usb/viewfinder.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..c2bc392278fb91fd4bb4b200ebe550eb6a457083
+--- /dev/null
++++ b/apps/sony-usb/viewfinder.py
+@@ -0,0 +1,269 @@
++"""Local, on-demand Xperia viewfinder. Do not read a device until launched."""
++
++import errno
++import fcntl
++import os
++import resource
++import runpy
++import signal
++import stat
++import struct
++import subprocess
++import sys
++import syslog
++import time
++from fractions import Fraction
++from pathlib import Path
++
++HERE = Path(__file__).resolve().parent
++uvc = runpy.run_path(str(HERE / "uvc_monitor.py"))
++syslog.openlog("sony-usb")
++
++
++def event(name, err=0):
++    syslog.syslog(syslog.LOG_NOTICE, f"event={name} err={err}")
++
++
++def message(text):
++    try:
++        subprocess.run(
++            [
++                "/usr/bin/zenity",
++                "--info",
++                "--title=USB camera monitor",
++                "--text=" + text,
++                "--timeout=8",
++            ],
++            timeout=10,
++            **uvc["QUIET"],
++        )
++    except (OSError, subprocess.SubprocessError):
++        pass
++    return 1
++
++
++def connected():
++    for dev in uvc["USB"].glob("[0-9]*-*"):
++        try:
++            if ":" not in dev.name and (dev / "idVendor").read_text().strip() == "054c":
++                return True
++        except OSError:
++            pass
++    return False
++
++
++MODES = (
++    (3840, 2160, (30, 25, 15)),
++    (1920, 1080, (60, 50, 30, 25)),
++    (1280, 720, (30, 25)),
++)
++FORMATS = {
++    "MJPG": "MJPEG",
++    "NV12": "SEMIPLANAR",
++    "YU12": "PLANAR",
++    "YV12": "PLANAR",
++    "NV21": "SEMIPLANAR",
++}
++
++# Linux arm64 single-plane V4L2 ABI. v4l2_format's union is 8-byte aligned.
++G_FMT, S_FMT = 0xC0D05604, 0xC0D05605
++G_PARM, S_PARM = 0xC0CC5615, 0xC0CC5616
++PIX = struct.Struct("<I4xII4s188x")
++PARM = struct.Struct("<I8xII184x")
++CAPTURE = 1
++TOLERANCE = Fraction(7, 100)
++
++
++def current_mode(fd):
++    _, w, h, code = PIX.unpack(fcntl.ioctl(fd, G_FMT, PIX.pack(CAPTURE, 0, 0, b"")))
++    _, ticks, scale = PARM.unpack(fcntl.ioctl(fd, G_PARM, PARM.pack(CAPTURE, 0, 0)))
++    return w, h, Fraction(scale, ticks) if ticks and scale else None, code
++
++
++def candidates(fd, current=None):
++    # Keep the active resolution and interval together. Never combine the
++    # frame rate of one advertised pixel format with a different format.
++    modes = []
++    for w, h, targets in MODES:
++        rates = {fmt: list(uvc["rates"](fd, fmt.encode(), w, h)) for fmt in FORMATS}
++        for nominal in targets:
++            for fmt, options in rates.items():
++                for rate in options:
++                    if abs(rate - nominal) <= TOLERANCE:
++                        modes.append((w, h, rate.numerator, rate.denominator, fmt))
++    if current:
++        w, h, active, _ = current
++        same_size = [m for m in modes if m[:2] == (w, h)]
++        if same_size:
++            if active:
++                matching = [
++                    m
++                    for m in same_size
++                    if abs(Fraction(m[2], m[3]) - active) <= TOLERANCE
++                ]
++                if matching:
++                    return sorted(
++                        matching, key=lambda m: abs(Fraction(m[2], m[3]) - active)
++                    )
++            return same_size
++    return modes
++
++
++def select_mode(fd):
++    # S_FMT can reset the interval. Snapshot before any change and read
++    # back both fields on this same descriptor before giving it to Wayland.
++    try:
++        current = current_mode(fd)
++    except OSError as exc:
++        # Some endpoints only expose a valid interval after S_FMT.
++        if exc.errno != errno.EINVAL:
++            raise
++        current = None
++    if current:
++        event("INITIAL_H", current[1])
++        if current[2]:
++            event("INITIAL_FPS", round(current[2] * 1000))
++    options = candidates(fd, current)
++    if not options:
++        return None
++    w, h, n, d, _ = options[0]
++    target = Fraction(n, d)
++    event("REQUEST_H", h)
++    event("REQUEST_FPS", round(target * 1000))
++    for width, height, num, den, fmt in options:
++        if (width, height) != (w, h) or abs(Fraction(num, den) - target) > TOLERANCE:
++            continue
++        code = fmt.encode()
++        try:
++            accepted = fcntl.ioctl(fd, S_FMT, PIX.pack(CAPTURE, w, h, code))
++            if PIX.unpack(accepted)[1:] != (w, h, code):
++                continue
++            try:
++                fcntl.ioctl(fd, S_PARM, PARM.pack(CAPTURE, den, num))
++            except OSError as exc:
++                # Fixed-rate endpoints can reject writes but still report the right rate.
++                if exc.errno not in (errno.EINVAL, errno.ENOTTY):
++                    raise
++            aw, ah, actual, afmt = current_mode(fd)
++        except OSError as exc:
++            if exc.errno != errno.EINVAL:
++                raise
++            continue
++        if (
++            (aw, ah, afmt) == (w, h, code)
++            and actual
++            and abs(actual - target) <= TOLERANCE
++        ):
++            return w, h, actual.numerator, actual.denominator, fmt
++    event("MODE_REJECTED", h)
++    return None
++
++
++def launch(node):
++    info = node.stat()
++    number = (node / "dev").read_text().strip()
++    fd = os.open(
++        uvc["DEV"] / node.name, os.O_RDWR | os.O_CLOEXEC | os.O_NONBLOCK | os.O_NOFOLLOW
++    )
++    try:
++        f = os.fstat(fd)
++        if (
++            not stat.S_ISCHR(f.st_mode)
++            or number != f"{os.major(f.st_rdev)}:{os.minor(f.st_rdev)}"
++            or not os.path.samestat(node.stat(), info)
++            or not uvc["sony"](node.parents[1])
++            or not uvc["capture"](fd)
++        ):
++            event("NOT_VIDEO")
++            return message("No Sony UVC video endpoint found.")
++        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
++        speed = (node.parents[2] / "speed").read_text().strip()
++        event("USB", int(speed) if speed in ("12", "480", "5000", "10000") else 0)
++        mode = select_mode(fd)
++        if not mode:
++            event("NO_MODE")
++            return message(
++                "USB stream negotiation failed. Check the selected output mode and use a USB 3 port for HD or 4K."
++            )
++        if not uvc["unlocked"]() or not os.path.samestat(node.stat(), info):
++            event("LOCKED")
++            return 1
++        event(FORMATS[mode[-1]], mode[1])
++        env = dict(os.environ)
++        cmd = [str(HERE / "uvc-view"), str(fd), *map(str, mode)]
++        player = subprocess.Popen(cmd, pass_fds=(fd,), env=env, **uvc["QUIET"])
++        try:
++            tick = time.monotonic()
++            while player.poll() is None:
++                if not os.path.samestat(node.stat(), info):
++                    event("UNPLUG")
++                    return 0
++                if time.monotonic() >= tick:
++                    if not uvc["unlocked"]():
++                        event("SCREEN_LOCK")
++                        return 0
++                    tick = time.monotonic() + 1
++                time.sleep(0.15)
++            event("RESULT", player.returncode)
++            if player.returncode and node.exists():
++                raise uvc["Message"]("player")
++        except uvc["Message"]:
++            event("PLAYER", player.returncode)
++            return message(
++                "Stream stopped. Reconnect the camera in USB Streaming mode."
++            )
++        except FileNotFoundError:
++            event("UNPLUG")
++            return 0
++        finally:
++            uvc["stop"](player)
++        return 0
++    finally:
++        os.close(fd)
++
++
++def main():
++    if sys.argv[1:] or os.getuid() < 1000 or os.geteuid() != os.getuid():
++        return 2
++    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
++    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
++    event("LAUNCH")
++    if not os.environ.get("WAYLAND_DISPLAY") or not os.environ.get("XDG_RUNTIME_DIR"):
++        event("SESSION")
++        return 1
++    if not uvc["unlocked"]():
++        event("LOCKED")
++        return 1
++    if len(sys.argv) == 1:
++        for _ in range(24):
++            if connected():
++                break
++            time.sleep(0.2)
++    if not connected():
++        return message(
++            "Connect a Sony camera in USB Streaming mode and reopen the viewer."
++        )
++    for _ in range(36):
++        nodes = list(uvc["node_list"]())
++        if len(nodes) > 1:
++            event("MULTIPLE")
++            return message("Connect only one Sony camera.")
++        if nodes and os.access(uvc["DEV"] / nodes[0].name, os.R_OK | os.W_OK):
++            return launch(nodes[0])
++        time.sleep(0.2)
++    if nodes:
++        event("ACCESS")
++        return message("The active session cannot access this USB camera.")
++    event("NO_NODE")
++    return message("Select USB Streaming on the connected Sony camera.")
++
++
++if __name__ == "__main__":
++    try:
++        sys.exit(main())
++    except BlockingIOError:
++        event("BUSY")
++        sys.exit(message("Camera in use."))
++    except (OSError, ValueError, subprocess.SubprocessError) as exc:
++        event("OPEN", getattr(exc, "errno", 0) or 0)
++        sys.exit(message("Could not open USB video. Reconnect the camera."))
+diff --git a/apps/sony-usb/workers.h b/apps/sony-usb/workers.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..2bf644a84624c75ed1b87ee74942aca699427f78
+--- /dev/null
++++ b/apps/sony-usb/workers.h
+@@ -0,0 +1,101 @@
++// SPDX-License-Identifier: GPL-2.0-only
++// One decoder per slot. Only the main thread accesses V4L2 and Wayland.
++// A slot keeps its dequeued mapping until the main thread consumes its result.
++#include <pthread.h>
++#include <semaphore.h>
++#include <stdatomic.h>
++#include <sys/eventfd.h>
++
++enum { MAX_WORKERS = 3 };
++struct job {
++    pthread_t thread;
++    sem_t start;
++    atomic_bool done;
++    bool ok;
++    struct v4l2_buffer frame;
++    uint32_t *pixels;
++    tjhandle jpeg;
++    uint64_t ms;
++};
++static struct job jobs[MAX_WORKERS];
++static atomic_bool stopping;
++static int wake;
++
++static void *worker(void *arg) {
++    struct job *j = arg;
++    while (true) {
++        int r;
++        do
++            r = sem_wait(&j->start);
++        while (r < 0 && errno == EINTR);
++        if (r < 0 || atomic_load(&stopping))
++            return NULL;
++        struct v4l2_buffer b = j->frame;
++        uint64_t start = now_ms();
++        j->ok = !(b.flags & V4L2_BUF_FLAG_ERROR) &&
++                decode(j->jpeg, buffer[b.index].data, b.bytesused, j->pixels);
++        j->ms = now_ms() - start;
++        atomic_store(&j->done, true);
++        while (eventfd_write(wake, 1) < 0 && errno == EINTR) {
++        }
++    }
++}
++
++static bool workers_start(unsigned count) {
++    wake = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
++    if (wake < 0)
++        return false;
++    for (unsigned i = 0; i < count; i++) {
++        struct job *j = &jobs[i];
++        j->jpeg = tjInitDecompress();
++        j->pixels = calloc(width * height, 4);
++        if (!j->jpeg || !j->pixels || sem_init(&j->start, 0, 0) ||
++            pthread_create(&j->thread, NULL, worker, j))
++            return false;
++    }
++    return true;
++}
++
++static void workers_stop(unsigned count) {
++    atomic_store(&stopping, true);
++    for (unsigned i = 0; i < count; i++) {
++        struct job *j = &jobs[i];
++        sem_post(&j->start);
++        pthread_join(j->thread, NULL);
++        sem_destroy(&j->start);
++        tjDestroy(j->jpeg);
++        free(j->pixels);
++    }
++    close(wake);
++}
++
++static void submit(struct job *j, struct v4l2_buffer b) {
++    j->frame = b;
++    atomic_store(&j->done, false);
++    sem_post(&j->start);
++}
++
++#ifdef SELF_TEST
++static bool test_workers(unsigned char *bytes, unsigned long len) {
++    if (!workers_start(MAX_WORKERS))
++        return false;
++    for (unsigned n = 0; n < 4; n++) {
++        for (unsigned i = 0; i < MAX_WORKERS; i++) {
++            buffer[i] = (struct frame){bytes, len};
++            submit(&jobs[i], (struct v4l2_buffer){.index = i, .bytesused = i == n ? 2 : len});
++        }
++        for (unsigned i = 0; i < MAX_WORKERS; i++) {
++            while (!atomic_load(&jobs[i].done)) {
++                struct pollfd p = {.fd = wake, .events = POLLIN};
++                eventfd_t value;
++                if (poll(&p, 1, 3000) <= 0 || eventfd_read(wake, &value) < 0)
++                    return false;
++            }
++            if (jobs[i].ok != (i != n))
++                return false;
++        }
++    }
++    workers_stop(MAX_WORKERS);
++    return true;
++}
++#endif
+diff --git a/apps/xperia-video/Makefile b/apps/xperia-video/Makefile
+new file mode 100644
+index 0000000000000000000000000000000000000000..af687d56981b173eb4c01e2f38b4e7cb0b79935e
+--- /dev/null
++++ b/apps/xperia-video/Makefile
+@@ -0,0 +1,12 @@
++PREFIX ?= /usr
++APP = $(DESTDIR)$(PREFIX)/lib/denial-apps/xperia-video
++
++.PHONY: check install
++check:
++	python3 -B test_movie.py
++install:
++	install -d $(APP)
++	install -m644 movie.py bus.py mic_route.py $(APP)/
++	install -Dm644 ../../LICENSE.md $(DESTDIR)$(PREFIX)/share/licenses/xperia-video/LICENSE.md
++	install -Dm644 org.denialwm.XperiaVideo.desktop $(DESTDIR)$(PREFIX)/share/applications/org.denialwm.XperiaVideo.desktop
++	sed -i 's|/usr/lib/denial-apps|$(PREFIX)/lib/denial-apps|' $(DESTDIR)$(PREFIX)/share/applications/org.denialwm.XperiaVideo.desktop
+diff --git a/apps/xperia-video/README.md b/apps/xperia-video/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..353747092448688d26fcfa6662cb46a5565a8343
+--- /dev/null
++++ b/apps/xperia-video/README.md
+@@ -0,0 +1,21 @@
++# Xperia Video
++
++A standalone GTK 3 recorder for the internal cameras of the Xperia 1 V.
++For preview from an external Sony camera see [Sony USB Viewfinder](../sony-usb/).
++This prototype requires the camera IDs and UCM profiles in
++[Phonewave #85](https://github.com/denialwm/phonewave/pull/85).
++
++Select the lens before recording, tap the preview to focus, then tap REC
++and STOP. The app selects the internal Mic2 profile during recording and
++restores the prior profile on exit if it still owns the change. It refuses
++a busy microphone. It records the Braun preview at a nominal 30 fps in a
++768×1024 or 1024×768 frame, using Iris H.264 and 48 kHz stereo AAC.
++Clips appear in `~/Videos` after verification. A failed recording may leave
++a private `.mp4.part` there.
++
++Run `make check` on Linux with Python 3, GTK 3 and FFmpeg with libx264.
++Tests use a simulated Braun socket, mock audio routing and synthetic frames.
++Stage the scripts and desktop entry with `make install DESTDIR="$PWD/stage"`
++and include that tree in the phone root. Runtime also needs libsystemd,
++Cairo, pactl, PipeWire Pulse, Zenity, ffprobe and FFmpeg with PulseAudio
++and h264_v4l2m2m support. Physical recordings and sync still need testing.
+diff --git a/apps/xperia-video/bus.py b/apps/xperia-video/bus.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..430e9fed00da0784910c06cd672d6b5a61cbc648
+--- /dev/null
++++ b/apps/xperia-video/bus.py
+@@ -0,0 +1,27 @@
++import ctypes as c
++
++P, S, I, U, Z = c.c_void_p, c.c_char_p, c.c_int, c.c_uint32, c.c_uint64
++
++
++def api(lib, name, restype, *args):
++    call = getattr(lib, "sd_bus_" + name)
++    call.argtypes = args
++    call.restype = restype
++    return call
++
++
++def checked(rc):
++    if rc < 0:
++        raise OSError(-rc, "D-Bus operation failed")
++    return rc
++
++
++class Bus:
++    def __init__(self):
++        self.lib = c.CDLL("libsystemd.so.0")
++        self.bus = P()
++        checked(api(self.lib, "open_system", I, c.POINTER(P))(c.byref(self.bus)))
++        checked(api(self.lib, "set_method_call_timeout", I, P, Z)(self.bus, 4000000))
++
++    def close(self):
++        api(self.lib, "flush_close_unref", P, P)(self.bus)
+diff --git a/apps/xperia-video/mic_route.py b/apps/xperia-video/mic_route.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..7a95c04ac2134fc28415421dae47ed5df1b858e7
+--- /dev/null
++++ b/apps/xperia-video/mic_route.py
+@@ -0,0 +1,53 @@
++"""User-session routing through the Xperia card. Does not open audio streams."""
++
++import json
++import re
++import subprocess as sp
++import time
++
++
++def need(ok, msg):
++    if not ok:
++        raise SystemExit(msg)
++
++
++def pactl(*args):
++    return sp.check_output(["pactl", *args], text=True, timeout=3).strip()
++
++
++def card():
++    cards = json.loads(pactl("-f", "json", "list", "cards"))
++    found = [c for c in cards if c["name"].startswith("alsa_card.platform-sound")]
++    need(len(found) == 1, "Xperia sound card unavailable")
++    return found[0]
++
++
++def value(item):
++    return item["name"] if isinstance(item, dict) else item
++
++
++def profile(item, target):
++    current = value(item["active_profile"])
++    need(
++        re.fullmatch(
++            r"HiFi \((Mic[123], (Speaker|Headphones)|(Speaker|Headphones), Mic[123])\)",
++            current,
++        ),
++        "Select a built-in HiFi profile first",
++    )
++    name = re.sub("Mic[123]", "Mic" + str(target), current)
++    need(name in item["profiles"], "Profile not found")
++    return name
++
++
++def select(item, name):
++    pactl("set-card-profile", item["name"], name)
++    for i in range(24):
++        time.sleep(0.12)
++        if value(card()["active_profile"]) == name and any(
++            x["name"].startswith("alsa_input.platform-sound")
++            for x in json.loads(pactl("-f", "json", "list", "sources"))
++        ):
++            time.sleep(0.25)
++            return
++    raise SystemExit("Profile change timed out")
+diff --git a/apps/xperia-video/movie.py b/apps/xperia-video/movie.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a72b5e29f4449209479fd18eb6553ad82fc57d86
+--- /dev/null
++++ b/apps/xperia-video/movie.py
+@@ -0,0 +1,591 @@
++"""Xperia video client for Braun. Launch as the local desktop user only."""
++
++import ctypes as c
++import importlib.util
++import json
++import mmap
++import os
++import select
++import signal
++import socket
++import struct
++import subprocess as sp
++import sys
++import tempfile
++import threading
++import time
++from contextlib import ExitStack, contextmanager, suppress
++from pathlib import Path
++
++HERE = Path(__file__).resolve().parent
++P, I, S, D = c.c_void_p, c.c_int, c.c_char_p, c.c_double
++CAMERAS = [
++    ("1×", "imx888"),
++    ("0.67×", "imx563"),
++    ("3.54×", "imx650"),
++    ("5.21×", "imx650-long"),
++    ("Front", "imx663"),
++]
++
++
++def module(name):
++    spec = importlib.util.spec_from_file_location(name, HERE / (name + ".py"))
++    m = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(m)
++    return m
++
++
++def connect():
++    db = module("bus")
++    bus = db.Bus()
++    reply = P()
++    try:
++        call = db.api(bus.lib, "call_method", I, P, S, S, S, S, P, P, S)
++        db.checked(
++            call(
++                bus.bus,
++                b"org.braun",
++                b"/org/braun",
++                b"org.braun.Camera1",
++                b"Connect",
++                None,
++                c.byref(reply),
++                b"",
++            )
++        )
++        fd = I(-1)
++        if db.api(bus.lib, "message_read", I, P, S, P)(reply, b"h", c.byref(fd)) != 1:
++            raise RuntimeError("Missing camera connection")
++        return socket.socket(fileno=os.dup(fd.value))
++    finally:
++        db.api(bus.lib, "message_unref", P, P)(reply)
++        bus.close()
++
++
++class Camera:
++    def __init__(self, camera, factory=connect):
++        self.sock = factory()
++        self.sock.settimeout(0.4)
++        self.shared = None
++        self.deadline = time.monotonic() + 12
++        try:
++            self.sock.sendall(b"\x01" + camera.encode("ascii"))
++        except BaseException:
++            self.sock.close()
++            raise
++
++    def read(self):
++        if time.monotonic() > self.deadline:
++            raise TimeoutError("Camera stalled")
++        if not select.select([self.sock], [], [], 0)[0]:
++            return
++        data, fds, flags, _ = socket.recv_fds(self.sock, 4096, 3)
++        try:
++            if not data or flags & (socket.MSG_CTRUNC | socket.MSG_TRUNC):
++                raise RuntimeError("Disconnected")
++            if data[0] == 1 and len(fds) == 1 and self.shared is None:
++                _, _, _, self.lens, self.slots, self.size = struct.unpack(
++                    "<BIIBII", data
++                )
++                n = self.slots * self.size
++                if not 1 <= self.slots <= 32 or not 4 <= n <= min(
++                    256 << 20, os.fstat(fds[0]).st_size
++                ):
++                    raise ValueError("Invalid preview pool")
++                self.shared = mmap.mmap(fds[0], n, access=mmap.ACCESS_READ)
++                return
++            if data[0] != 2 or self.shared is None or fds:
++                raise RuntimeError("Unexpected camera reply")
++            _, slot, w, h, seq = struct.unpack("<BIIIQ", data)
++            size = w * h * 4
++            if not (
++                slot < self.slots
++                and 0 < w <= 4096
++                and 0 < h <= 4096
++                and size <= self.size
++            ):
++                raise ValueError("Invalid preview")
++            offset = slot * self.size
++            frame = self.shared[offset : offset + size]
++            self.sock.sendall(struct.pack("<BI", 6, slot))
++            self.deadline = time.monotonic() + 5
++            return w, h, frame
++        finally:
++            for fd in fds:
++                os.close(fd)
++
++    def focus(self, x, y):
++        if self.shared is not None and self.lens and 0 <= x <= 1 and 0 <= y <= 1:
++            self.sock.sendall(struct.pack("<Bff", 3, x, y))
++
++    def close(self):
++        with suppress(OSError):
++            self.sock.send(b"\x02")
++        self.sock.close()
++        if self.shared is not None:
++            self.shared.close()
++
++
++@contextmanager
++def microphone(mic=None):
++    mic = mic or module("mic_route")
++    original = mic.card()
++    prev = mic.value(original["active_profile"])
++    target = mic.profile(original, 2)
++    source = mic.pactl("get-default-source")
++    if not source.startswith("alsa_input.platform-sound"):
++        raise RuntimeError("Select the internal microphone first")
++    if mic.pactl("list", "short", "source-outputs"):
++        raise RuntimeError("Another recorder is active")
++    try:
++        if prev != target:
++            mic.select(original, target)
++        active = mic.pactl("get-default-source")
++        if not active.startswith("alsa_input.platform-sound"):
++            raise RuntimeError("Input changed")
++        yield active
++    finally:
++        if prev != target:
++            now = mic.card()
++            if mic.value(now["active_profile"]) == target:
++                mic.select(now, prev)
++
++
++def command(w, h, fd, source, hw=True):
++    # Even, aligned output, preserve aspect ratio without stretching.
++    tw, th = (768, 1024) if w < h else (1024, 768)
++    audio = (
++        ["-f", "pulse", "-sample_rate", "48000", "-channels", "2", "-i", source]
++        if source
++        else ["-f", "lavfi", "-i", "sine=440:r=48000:d=2"]
++    )
++    if source is False:
++        audio = ["-re", "-f", "lavfi", "-i", "sine=440:r=48000"]
++    codec = (
++        ["-c:v", "h264_v4l2m2m", "-b:v", "6000k"]
++        if hw
++        else ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "18"]
++    )
++    filters = (
++        f"scale={tw}:{th}:force_original_aspect_ratio=decrease:force_divisible_by=2,"
++        f"pad={tw}:{th}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=nv12"
++    )
++    # Iris sends the sequence headers in a separate capture buffer. The
++    # Annex B demuxer joins them to the first picture before MP4 muxing.
++    common = ["ffmpeg", "-nostdin", "-v", "error"]
++    video = common + [
++        "-filter_threads",
++        "2",
++        "-f",
++        "rawvideo",
++        "-pixel_format",
++        "bgra",
++        "-video_size",
++        f"{w}x{h}",
++        "-framerate",
++        "30",
++        "-i",
++        "pipe:0",
++        "-vf",
++        filters,
++        *codec,
++        "-bf",
++        "0",
++        "-g",
++        "30",
++        "-f",
++        "h264",
++        "pipe:1",
++    ]
++    mux = common + [
++        "-fflags",
++        "+genpts",
++        "-probesize",
++        "32768",
++        "-analyzeduration",
++        "1",
++        "-framerate",
++        "30",
++        "-f",
++        "h264",
++        "-i",
++        "pipe:0",
++        *audio,
++        "-map",
++        "0:v:0",
++        "-map",
++        "1:a:0",
++        "-c:v",
++        "copy",
++        "-c:a",
++        "aac",
++        "-ac",
++        "2",
++        "-b:a",
++        "160k",
++        "-shortest",
++        "-movflags",
++        "frag_keyframe+empty_moov+default_base_moof",
++        "-f",
++        "mp4",
++        "-y",
++        f"/proc/self/fd/{fd}",
++    ]
++    return video, mux
++
++
++class Pipeline:
++    def __init__(self, w, h, fd, source, hw=True):
++        video, mux = command(w, h, fd, source, hw)
++        self.video = sp.Popen(video, stdin=sp.PIPE, stdout=sp.PIPE, bufsize=0)
++        self.stdin = self.video.stdin
++        try:
++            self.mux = sp.Popen(mux, stdin=self.video.stdout, pass_fds=(fd,))
++        except BaseException:
++            self.video.kill()
++            self.video.wait()
++            self.stdin.close()
++            raise
++        finally:
++            self.video.stdout.close()
++
++    def kill(self):
++        for proc in (self.video, self.mux):
++            if proc.poll() is None:
++                proc.kill()
++
++    def wait(self, timeout=None):
++        return self.video.wait(timeout) | self.mux.wait(timeout)
++
++    @property
++    def returncode(self):
++        return self.video.returncode or self.mux.returncode
++
++
++def verify(fd, full=False):
++    args = [
++        "ffprobe",
++        "-v",
++        "error",
++        "-show_entries",
++        "stream=codec_name,width,height,channels,duration,nb_read_frames",
++        "-of",
++        "json",
++    ]
++    path = f"/proc/self/fd/{fd}"
++    if full:
++        args.append("-count_frames")
++    streams = json.loads(sp.check_output(args + [path], pass_fds=(fd,), timeout=12))[
++        "streams"
++    ]
++    v, a = streams
++    if v["codec_name"] != "h264" or a["codec_name"] != "aac" or a["channels"] != 2:
++        raise ValueError("Missing audio or video")
++    if full:
++        print(
++            "movie",
++            v["width"],
++            v["height"],
++            "frames",
++            v["nb_read_frames"],
++            "AAC channels",
++            a["channels"],
++            "durations",
++            v["duration"],
++            a["duration"],
++        )
++        if (
++            int(v["nb_read_frames"]) != 60
++            or abs(float(v["duration"]) - float(a["duration"])) > 0.1
++        ):
++            raise ValueError("Duration mismatch")
++
++
++def selftest(hw, live=False):
++    w, h = 480, 640
++    with os.fdopen(os.memfd_create("synthetic-video"), "wb") as f:
++        fd = f.fileno()
++        proc = Pipeline(w, h, fd, False if live else None, hw)
++        try:
++            with proc.stdin:
++                start = time.monotonic()
++                for i in range(60):
++                    if live:
++                        time.sleep(max(0, start + i / 30 - time.monotonic()))
++                    data = memoryview(bytes([30 + i, 2 * i, 180 - i, 255]) * (w * h))
++                    while data:
++                        data = data[proc.stdin.write(data) :]
++            if proc.wait(timeout=8):
++                raise RuntimeError("Mux failed")
++        finally:
++            proc.kill()
++            proc.wait()
++        verify(fd, full=True)
++
++
++class Clip:
++    def __init__(self, frame):
++        self.w, self.h, _ = frame
++        folder = Path.home() / "Videos"
++        folder.mkdir(mode=0o700, exist_ok=True)
++        self.stack = ExitStack()
++        try:
++            src = self.stack.enter_context(microphone())
++            name = time.strftime("Xperia-%Y%m%d-%H%M%S-")
++            self.fd, part = tempfile.mkstemp(
++                dir=folder, prefix=name, suffix=".mp4.part"
++            )
++            self.stack.callback(os.close, self.fd)
++            self.part = Path(part)
++            self.proc = Pipeline(self.w, self.h, self.fd, src)
++            self.start = time.monotonic()
++            self.count = 0
++            self.latest = frame[2]
++            self.stop = threading.Event()
++            self.thread = threading.Thread(target=self.pump, daemon=True)
++            self.thread.start()
++        except BaseException:
++            if hasattr(self, "proc"):
++                self.proc.kill()
++                self.proc.wait()
++                self.proc.stdin.close()
++            self.stack.close()
++            raise
++
++    def pump(self):
++        try:
++            with self.proc.stdin as pipe:
++                while not self.stop.is_set():
++                    delay = self.start + self.count / 30 - time.monotonic()
++                    if delay < -1.5 or self.stop.wait(max(0, delay)):
++                        break
++                    chunk = memoryview(self.latest)
++                    while chunk:
++                        n = pipe.write(chunk)
++                        if not n:
++                            return
++                        chunk = chunk[n:]
++                    self.count += 1
++        except OSError:
++            pass
++
++    def feed(self, frame):
++        if not self.thread.is_alive() or frame[:2] != (self.w, self.h):
++            raise RuntimeError("Encoder stopped or preview size changed")
++        self.latest = frame[2]
++
++    def close(self):
++        with self.stack:
++            self.stop.set()
++            self.thread.join(1)
++            try:
++                self.proc.wait(timeout=5)
++            except sp.TimeoutExpired:
++                self.proc.kill()
++                self.proc.wait()
++            self.thread.join(1)
++            if self.proc.returncode or not self.count:
++                raise RuntimeError("Recording incomplete")
++            verify(self.fd)
++            os.fsync(self.fd)
++            os.link(self.part, self.part.with_suffix(""))
++            self.part.unlink()
++
++
++def binding(lib, name, out, *args):
++    fn = getattr(lib, name)
++    fn.argtypes, fn.restype = args, out
++    return fn
++
++
++def desktop():
++    if os.getuid() == 0 or os.getuid() != os.geteuid():
++        raise RuntimeError("Run from the desktop")
++    os.environ["GDK_BACKEND"] = "wayland"
++    binding(c.CDLL("libglib-2.0.so.0"), "g_set_prgname", None, S)(
++        b"org.denialwm.XperiaVideo"
++    )
++    gtk = c.CDLL("libgtk-3.so.0")
++    cairo = c.CDLL("libcairo.so.2")
++
++    def g(name, ret, *args):
++        return binding(gtk, "gtk_" + name, ret, *args)
++
++    def cr(name, *args):
++        return binding(cairo, "cairo_" + name, None, P, *args)
++
++    if not g("init_check", I, P, P)(None, None):
++        raise RuntimeError("No desktop")
++    win = g("window_new", P, I)(0)
++    g("window_set_title", None, P, S)(win, b"Xperia Video")
++    g("window_set_default_size", None, P, I, I)(win, 360, 640)
++    box = g("box_new", P, I, I)
++    root, controls = box(1, 5), box(0, 6)
++    g("container_add", None, P, P)(win, root)
++    pack = g("box_pack_start", None, P, P, I, I, I)
++    view = g("drawing_area_new", P)()
++    g("widget_add_events", None, P, I)(view, 1 << 8)
++    info = g("label_new", P, S)(b"Xperia Video")
++    pack(root, view, 1, 1, 0)
++    pack(root, info, 0, 1, 3)
++    pack(root, controls, 0, 1, 8)
++    buttons = []
++    for text in ("1×", "● REC", "Close"):
++        btn = g("button_new_with_label", P, S)(text.encode())
++        pack(controls, btn, 1, 1, 0)
++        g("widget_set_size_request", None, P, I, I)(btn, -1, 58)
++        buttons.append(btn)
++    switch, record, leave = buttons
++    label = g("button_set_label", None, P, S)
++    status = g("label_set_text", None, P, S)
++    enabled = g("widget_set_sensitive", None, P, I)
++    queue = g("widget_queue_draw", None, P)
++    width = g("widget_get_allocated_width", I, P)
++    height = g("widget_get_allocated_height", I, P)
++    iterate = g("main_iteration_do", I, I)
++    pending = g("events_pending", I)
++    surface = binding(cairo, "cairo_image_surface_create_for_data", P, P, I, I, I, I)
++    destroy = cr("surface_destroy")
++    paint, translate, scale = cr("paint"), cr("translate", D, D), cr("scale", D, D)
++    draw_image, black = cr("set_source_surface", P, D, D), cr("set_source_rgb", D, D, D)
++    coords = binding(gtk, "gdk_event_get_coords", I, P, P, P)
++    camera = clip = frame = bounds = None
++    lens = 0
++    actions, callbacks = [], []
++
++    def hook(widget, name, fn):
++        # GTK event signals have widget, event, data. clicked has widget, data.
++        args = (P, P) if name == "clicked" else (P, P, P)
++        cb = c.CFUNCTYPE(I, *args)(fn)
++        callbacks.append(cb)
++        binding(gtk, "g_signal_connect_data", c.c_ulong, P, S, P, P, P, I)(
++            widget, name.encode(), cb, None, None, 0
++        )
++
++    def draw(widget, ctx, _):
++        nonlocal bounds
++        black(ctx, 0, 0, 0)
++        paint(ctx)
++        if frame is not None:
++            w, h, pixels = frame
++            factor = min(width(widget) / w, height(widget) / h)
++            if factor <= 0:
++                return 1
++            x, y = (width(widget) - factor * w) / 2, (height(widget) - factor * h) / 2
++            bounds = x, y, w * factor, h * factor
++            translate(ctx, x, y)
++            scale(ctx, factor, factor)
++            image = surface(c.c_char_p(pixels), 1, w, h, w * 4)
++            draw_image(ctx, image, 0, 0)
++            paint(ctx)
++            black(ctx, 0, 0, 0)
++            destroy(image)
++        return 1
++
++    def tap(widget, event, _):
++        x, y = D(), D()
++        if bounds and coords(event, c.byref(x), c.byref(y)):
++            l, t, w, h = bounds
++            actions.append(((x.value - l) / w, (y.value - t) / h))
++        return 1
++
++    def finish():
++        nonlocal clip
++        if clip:
++            old, clip = clip, None
++            old.close()
++            label(record, "● REC".encode())
++            enabled(switch, 1)
++            status(info, b"Saved in Videos")
++
++    def open_lens():
++        nonlocal frame, camera, bounds
++        if camera:
++            camera.close()
++        frame = bounds = None
++        enabled(record, 0)
++        status(info, b"Opening camera...")
++        label(switch, CAMERAS[lens][0].encode())
++        queue(view)
++        camera = Camera(CAMERAS[lens][1])
++
++    def quit_app(*_):
++        actions.append("exit")
++        return 1
++
++    hook(view, "draw", draw)
++    hook(view, "button-release-event", tap)
++    hook(win, "delete-event", quit_app)
++    hook(win, "focus-out-event", quit_app)
++    hook(win, "unmap-event", quit_app)
++    hook(leave, "clicked", quit_app)
++    hook(switch, "clicked", lambda *_: actions.append("switch") or 1)
++    hook(record, "clicked", lambda *_: actions.append("record") or 1)
++    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
++        signal.signal(sig, quit_app)
++    g("widget_show_all", None, P)(win)
++    try:
++        open_lens()
++        while True:
++            for _ in range(32):
++                if not pending():
++                    break
++                iterate(0)
++            if "exit" in actions:
++                return
++            while actions:
++                op = actions.pop(0)
++                if op == "switch" and not clip:
++                    lens = (lens + 1) % len(CAMERAS)
++                    open_lens()
++                elif op == "record" and frame:
++                    if clip:
++                        finish()
++                    else:
++                        enabled(switch, 0)
++                        label(record, "■ STOP".encode())
++                        clip = Clip(frame)
++                elif isinstance(op, tuple):
++                    camera.focus(*op)
++            new = camera.read()
++            if new:
++                if not frame:
++                    status(info, b"Tap preview to focus")
++                    enabled(record, 1)
++                frame = new
++                queue(view)
++            if clip:
++                clip.feed(frame)
++                elapsed = int(time.monotonic() - clip.start)
++                status(
++                    info,
++                    f"REC   {elapsed // 60:02}:{elapsed % 60:02}   Stereo".encode(),
++                )
++            time.sleep(0.005)
++    finally:
++        if camera:
++            camera.close()
++        finish()
++
++
++if __name__ == "__main__":
++    import resource
++
++    os.umask(0o077)
++    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
++    if sys.argv[1:] == ["--synthetic"]:
++        selftest(True)
++        selftest(True, live=True)
++    elif not sys.argv[1:]:
++        try:
++            desktop()
++        except (Exception, SystemExit):
++            sp.run(
++                [
++                    "zenity",
++                    "--error",
++                    "--title=Xperia Video",
++                    "--text=Recording unavailable. Close other camera or audio apps and select the internal microphone. Check Videos for unfinished clips.",
++                ]
++            )
++            sys.exit(1)
+diff --git a/apps/xperia-video/org.denialwm.XperiaVideo.desktop b/apps/xperia-video/org.denialwm.XperiaVideo.desktop
+new file mode 100644
+index 0000000000000000000000000000000000000000..881184e55e2e1275f74409b27c317d12086b3be8
+--- /dev/null
++++ b/apps/xperia-video/org.denialwm.XperiaVideo.desktop
+@@ -0,0 +1,8 @@
++[Desktop Entry]
++Type=Application
++Name=Xperia Video
++Name[zh_TW]=Xperia 錄影
++Exec=/usr/bin/python3 -I -B /usr/lib/denial-apps/xperia-video/movie.py
++Icon=camera-video
++Terminal=false
++Categories=AudioVideo;Video;Recorder;
+diff --git a/apps/xperia-video/test_movie.py b/apps/xperia-video/test_movie.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..c97fd6ba8df8cb0d81774344a2604e2812dfa1be
+--- /dev/null
++++ b/apps/xperia-video/test_movie.py
+@@ -0,0 +1,90 @@
++import ctypes as c
++import os
++import socket
++import struct
++import sys
++import unittest
++from contextlib import closing
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parent))
++import movie
++
++
++class Device:
++    name = "HiFi (Mic1, Speaker)"
++    fail = False
++
++    def card(self):
++        return dict(active_profile=self.name)
++
++    @staticmethod
++    def value(name):
++        return name
++
++    @staticmethod
++    def profile(item, n):
++        return f"HiFi (Mic{n}, Speaker)"
++
++    def select(self, item, name):
++        self.name = name
++        if self.fail:
++            self.fail = False
++            raise SystemExit("timeout")
++
++    def pactl(self, *args):
++        return "alsa_input.platform-sound" if len(args) == 1 else ""
++
++
++class Tests(unittest.TestCase):
++    def test_mic(self):
++        dev = Device()
++        with self.assertRaises(OSError):
++            with movie.microphone(dev):
++                self.assertIn("Mic2", dev.name)
++                raise OSError()
++        self.assertIn("Mic1", dev.name)
++        with movie.microphone(dev):
++            dev.name = "HiFi (Mic3, Speaker)"
++        self.assertIn("Mic3", dev.name)
++        dev.fail = True
++        with self.assertRaises(SystemExit):
++            with movie.microphone(dev):
++                self.fail("route timed out")
++        self.assertIn("Mic3", dev.name)
++
++    def test_slot(self):
++        host, server = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
++        with server, closing(movie.Camera("imx888", lambda: host)) as cam:
++            self.assertEqual(server.recv(32), b"\1imx888")
++            with os.fdopen(os.memfd_create("slot"), "wb", buffering=0) as pool:
++                pool.write(bytes(range(32)))
++                socket.send_fds(
++                    server, [struct.pack("<BIIBII", 1, 2, 2, 1, 2, 16)], [pool.fileno()]
++                )
++                cam.read()
++            server.send(struct.pack("<BIIIQ", 2, 1, 2, 2, 42))
++            self.assertEqual(cam.read(), (2, 2, bytes(range(16, 32))))
++            self.assertEqual(server.recv(8), struct.pack("<BI", 6, 1))
++            cam.focus(0.25, 0.75)
++            self.assertEqual(server.recv(12), struct.pack("<Bff", 3, 0.25, 0.75))
++            server.send(struct.pack("<BIIIQ", 2, 2, 2, 2, 42))
++            with self.assertRaises(ValueError):
++                cam.read()
++
++    def test_mux(self):
++        movie.selftest(False)
++
++    def test_symbols(self):
++        for name in (
++            "g_signal_connect_data",
++            "gtk_main_iteration_do",
++            "gdk_event_get_coords",
++            "gtk_drawing_area_new",
++            "gtk_widget_queue_draw",
++        ):
++            getattr(c.CDLL("libgtk-3.so.0"), name)
++
++
++if __name__ == "__main__":
++    unittest.main()
