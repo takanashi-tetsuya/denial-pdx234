@@ -1,4 +1,6 @@
-# Xperia 1 V 私人更新包 · 2026.12.19-rc1
+# Xperia 1 V 既有系統更新包 · 2026.12.19-rc1
+
+從 Sony Android 全新安裝請使用 [RC2](../full/INSTALL.md)。
 
 **適用於原測試機的既有 Denial 0.7.5 環境。** 只更換 `boot_b`。這份 ZIP 要在電腦解壓縮。請勿用 Recovery、ADB sideload 或 `fastboot update` 安裝整包。
 
@@ -11,7 +13,7 @@
 
 ## 1 · 下載與驗證
 
-從[私人 Release](https://github.com/takanashi-tetsuya/denial-pdx234/releases/tag/v2026.12.19-rc1)下載 `pdx234-20261219-rc1-boot-b.zip` 和 `SHA256SUMS`。使用 Python 3.10 以上及 [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)。以下是 Linux 操作範例。每一步確認成功再往下做。
+從[RC1 Release](https://github.com/takanashi-tetsuya/denial-pdx234/releases/tag/v2026.12.19-rc1)下載 `pdx234-20261219-rc1-boot-b.zip` 和 `SHA256SUMS`。使用 Python 3.10 以上及 [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)。以下是 Linux 操作範例。每一步確認成功再往下做。
 
 ```bash
 grep '  pdx234-20261219-rc1-boot-b.zip$' SHA256SUMS | sha256sum -c -

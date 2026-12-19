@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Private CI. The token is confined to the separate download and publication steps.
+# RC2 CI. The token is confined to the separate download and publication steps.
 set -euo pipefail
 umask 022
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -61,7 +61,7 @@ case "$2" in
     split -b 1500M -d -a 2 "$name" "out/$name.part"
     test "$(find out -name '*.part*' | wc -l)" -eq 2
     test "$(cat out/*.part* | sha256sum | cut -c1-64)" = "$(cut -c1-64 out/SHA256SUMS)"
-    cp "$repo/full/"{INSTALL.md,PAYLOAD.sha256,versions.tsv} out/
+    cp "$repo/full/archive/INSTALL.md" "$repo/full/"{PAYLOAD.sha256,versions.tsv} out/
     (cd out && sha256sum *.part* INSTALL.md PAYLOAD.sha256 versions.tsv >PARTS.sha256)
     ;;
   *) exit 2 ;;

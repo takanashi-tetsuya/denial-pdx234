@@ -1,6 +1,10 @@
-## 私人全新安裝包 · Xperia 1 V XQ-DQ72
+## Xperia 1 V XQ-DQ72 · RC2 clean install from Sony Android
 
-**清空 Android 與 Denial 共用的 userdata。** 僅適用於已解鎖、A 槽為 67.2.A.3.178、512 GB 的原測試配置。請先讀取隨附的 INSTALL.md。此版本含 Sony 及 Dolby 執行檔，勿公開轉發。電話、簡訊、行動數據、GNSS 不可用，保持自動旋轉關閉。
+**[English installation guide](https://github.com/takanashi-tetsuya/denial-pdx234/blob/main/docs/Xperia-1-V-Denial-EN.md#installing-rc2-from-sony-android)** · [繁體中文安裝教學](https://github.com/takanashi-tetsuya/denial-pdx234/blob/main/full/INSTALL.md)
+
+**Wipes shared userdata.** Tested on one unlocked XQ-DQ72 512 GB running Sony Android 15 on A with a previously modified B slot. No cellular service or GNSS. Keep auto-rotation off. Download both ZIP parts and all five companion files below. Ignore GitHub’s automatic source archives. The original files retain their private test labels so that the hashes remain verifiable. Redistribution permissions for the bundled proprietary components have not been verified.
+
+**清空 Android 與 Denial 共用的 userdata。** 僅適用於已解鎖、A 槽為 67.2.A.3.178、512 GB 的原測試配置。請先讀取隨附的 INSTALL.md。附件保留原始測試版的私人封存字樣，內容及校驗碼均未改動。電話、簡訊、行動數據、GNSS 不可用，保持自動旋轉關閉。
 
 已在原測試機從 Sony Android 15 A 槽經 USB 偵錯進入 Denial 救援，完成 5 段寫入、43 個套件部署及最終 B 槽啟動。手機顯示首次設定，語言點按及返回成功。Fastboot 回報 A、B 槽均已標記成功，使用中為 B。A 槽曾取得 root，B 槽沿用既有啟動鏈，尚未驗證雙槽皆為未修改的原廠映像。
 

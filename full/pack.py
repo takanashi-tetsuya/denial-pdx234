@@ -1,4 +1,4 @@
-"""Recreate the private ZIP from an extracted kit or a rebuilt payload."""
+"""Recreate the tested RC2 ZIP from an extracted kit or a rebuilt payload."""
 import argparse
 from pathlib import Path
 import shutil
@@ -25,7 +25,7 @@ def main():
     order = list(times)[:5] + install.FILES + ['PAYLOAD.sha256','install.py','INSTALL.md']
     with zipfile.ZipFile(a.output,'x',allowZip64=True) as out:
         for name in order:
-            src = (HERE if name in ('INSTALL.md','install.py') else install.BASE)/name
+            src = {'INSTALL.md': HERE/'archive', 'install.py': HERE}.get(name,install.BASE)/name
             stamp = time.strptime('20261219'+times[name],'%Y%m%d%H%M%S')
             info = zipfile.ZipInfo(name,stamp[:6])
             info.external_attr = 0o100664 << 16

@@ -1,4 +1,4 @@
-name: Xperia 1 V private full installer
+name: Xperia 1 V full installer
 on:
   workflow_dispatch:
     inputs:
@@ -7,19 +7,19 @@ on:
         type: boolean
         default: false
       publish:
-        description: Publish the private prerelease after verification (otherwise build only)
+        description: Publish the RC2 prerelease after verification (otherwise build only)
         type: boolean
         default: false
 
 permissions:
   contents: write
 concurrency:
-  group: pdx234-rc2-private
+  group: pdx234-rc2-release
   cancel-in-progress: false
 
 jobs:
   full:
-    if: github.repository == 'takanashi-tetsuya/denial-pdx234' && github.event.repository.private && github.ref == 'refs/heads/main'
+    if: github.repository == 'takanashi-tetsuya/denial-pdx234' && !github.event.repository.private && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     env:
@@ -34,29 +34,27 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu flex bison libelf-dev libssl-dev dwarves cpio erofs-utils zstd
           mkdir "$RUNNER_TEMP/rc2"
-      - name: Fetch pinned private inputs
+      - name: Fetch pinned release inputs
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(gh api "repos/$GH_REPO" --jq .private)" = true
+          test "$(gh api "repos/$GH_REPO" --jq .private)" = false
           cd "$RUNNER_TEMP/rc2"
           gh release download v2026.12.19-rc1 -p '*.zip' -p '*.tar'
-          asset=$(gh api "repos/$GH_REPO/releases" --jq '.[] | select(.tag_name=="rc2-build-inputs" and .draft) | .assets[] | select(.name=="pdx234-rc2-inputs.tar" and .state=="uploaded") | .id')
-          test -n "$asset"
-          gh api -H 'Accept: application/octet-stream' "repos/$GH_REPO/releases/assets/$asset" > pdx234-rc2-inputs.tar
+          gh release download rc2-build-inputs -p pdx234-rc2-inputs.tar
       - name: Compile device tree and build both installer images
         env:
           KERNEL_CHECK: ${{ inputs.kernel_check }}
         run: bash full/ci.sh "$RUNNER_TEMP/rc2" compile "$KERNEL_CHECK"
       - name: Assemble offline ZIP and verify split files
         run: bash full/ci.sh "$RUNNER_TEMP/rc2" package
-      - name: Publish only on the private repository
+      - name: Publish verified RC2 assets
         if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(gh api "repos/$GH_REPO" --jq .private)" = true
+          test "$(gh api "repos/$GH_REPO" --jq .private)" = false
           gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" \
             --title 'Xperia 1 V • Denial 0.7.5 • RC2 clean install' \
             --notes-file full/RELEASE.md
@@ -64,5 +62,5 @@ jobs:
           gh release upload "$TAG" ./*
           gh api "repos/$GH_REPO/releases" --jq '.[] | select(.tag_name=="v2026.12.19-rc2" and .draft) | .assets[] | [.name,.digest] | @tsv' > ../remote.tsv
           python3 "$GITHUB_WORKSPACE/full/check_assets.py" ../remote.tsv
-          test "$(gh api "repos/$GH_REPO" --jq .private)" = true
+          test "$(gh api "repos/$GH_REPO" --jq .private)" = false
           gh release edit "$TAG" --draft=false --prerelease --latest=false
